@@ -4,6 +4,10 @@ A GUI plugin for OpenCode Desktop that restores the v1.19.x **Custom provider** 
 inside **Settings → Providers**. It lets you add, edit and delete custom
 OpenAI-compatible providers without editing `opencode.json` by hand.
 
+> **Versioning:** the plugin version mirrors the OpenCode Desktop / `@opencode/plugin`
+> release it is built against (currently **2.4.2**). The plugin is verified with
+> `typecheck` + `build` against that exact SDK version.
+
 ## What it does
 
 - Adds a **Providers** settings page.
