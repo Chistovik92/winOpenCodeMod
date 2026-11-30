@@ -1,11 +1,11 @@
-# winOpenCodeMod
+﻿# winOpenCodeMod
 
 A GUI plugin for OpenCode Desktop that restores the v1.19.x **Custom provider** form
-inside **Settings → Providers**. It lets you add, edit and delete custom
+inside **Settings в†’ Providers**. It lets you add, edit and delete custom
 OpenAI-compatible providers without editing `opencode.json` by hand.
 
 > **Versioning:** the plugin version mirrors the OpenCode Desktop / `@opencode/plugin`
-> release it is built against (currently **2.4.2**). The plugin is verified with
+> release it is built against (currently **2.4.3**). The plugin is verified with
 > `typecheck` + `build` against that exact SDK version.
 
 ## What it does
@@ -19,7 +19,7 @@ OpenAI-compatible providers without editing `opencode.json` by hand.
 
 - TypeScript + Solid.js, bundled with Vite using the `@opencode/plugin/gui/vite` preset.
 - Server half: `src/index.ts` (provider transform + RPC).
-- GUI half: `src/gui.tsx` → `dist/gui-experimental.cjs`.
+- GUI half: `src/gui.tsx` в†’ `dist/gui-experimental.cjs`.
 
 ## Build
 
@@ -41,4 +41,4 @@ Add the plugin to `opencode.json` (desktop reads plugins from
 }
 ```
 
-Then open **Settings → Providers** and use **Add provider**.
+Then open **Settings в†’ Providers** and use **Add provider**.
