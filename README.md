@@ -47,12 +47,13 @@ RPC handler. It needs no network and never touches your real config: the handler
 ## Install
 
 Add the plugin to `opencode.json` (desktop reads plugins from
-`C:\Users\<you>\.config\opencode\opencode.json` on Windows):
+`C:\Users\<you>\.config\opencode\opencode.json` on Windows). Use the `plugins` key —
+the older `plugin` key is deprecated:
 
 ```json
 {
   "$schema": "https://opencode.ai/config.json",
-  "plugin": ["E:/Git/winOpenCodeMod"]
+  "plugins": ["E:/Git/winOpenCodeMod"]
 }
 ```
 
