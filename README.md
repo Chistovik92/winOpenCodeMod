@@ -6,7 +6,11 @@ OpenAI-compatible providers without editing `opencode.json` by hand.
 
 > **Versioning:** the plugin version mirrors the OpenCode Desktop / `@opencode/plugin`
 > release it is built against (currently **2.4.5**). The plugin is verified with
-> `typecheck` + `build` against that exact SDK version.
+> `typecheck` + `build` + `smoke` against that exact SDK version.
+>
+> At runtime the host always supplies its own `@opencode/plugin` and `effect`, so the
+> copy in `node_modules` is only used for building and verifying. That makes a bump low-risk:
+> the checks below tell you whether the new SDK still accepts the plugin as is.
 
 ## What it does
 
@@ -28,6 +32,17 @@ npm install
 npm run build        # produces dist/gui-experimental.cjs
 npm run typecheck    # tsc --noEmit
 ```
+
+## Verify against the installed SDK
+
+```sh
+npm run smoke        # loads src/index.ts against the installed @opencode/plugin
+npm run test:schema  # decodes the plugin's provider/model objects with the real schemas
+```
+
+`smoke` bundles the server half, calls `setup()` with a stubbed host and drives every
+RPC handler. It needs no network and never touches your real config: the handlers that edit
+`opencode.jsonc` run in a throwaway sandbox.
 
 ## Install
 

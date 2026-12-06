@@ -1,4 +1,18 @@
+import { Schema } from "effect"
 import { Model, Provider } from "../node_modules/@opencode/schema/dist/index.js"
+
+// Decoding goes through effect's Schema, the way the host validates plugin output.
+const decode = (label, schema, value) => {
+  try {
+    const decoded = Schema.decodeUnknownSync(schema)(value)
+    console.log(`OK: ${JSON.stringify(decoded)}`)
+    return decoded
+  } catch (e) {
+    console.log(`FAIL: ${label}: ${e?.message ?? e}`)
+    process.exitCode = 1
+    return undefined
+  }
+}
 
 // Replicate the plugin's toInfo/toModels exactly.
 const OPENAI_COMPATIBLE = "@opencode/ai/providers/openai-compatible"
@@ -43,18 +57,8 @@ console.log(JSON.stringify(models, null, 2))
 
 // Try decoding with the real schemas.
 console.log("\n=== Decode Provider.Info ===")
-try {
-  const decoded = Provider.Info.decodeUnknownSync(info)
-  console.log("OK:", JSON.stringify(decoded))
-} catch (e) {
-  console.log("FAIL:", e?.message ?? e)
-}
+decode("Provider.Info", Provider.Info, info)
 
 console.log("\n=== Decode Model.Info ===")
-try {
-  const decoded = Model.Info.decodeUnknownSync(models[0])
-  console.log("OK:", JSON.stringify(decoded, null, 2))
-} catch (e) {
-  console.log("FAIL:", e?.message ?? e)
-  console.log(e)
-}
+const decodedModel = decode("Model.Info", Model.Info, models[0])
+if (decodedModel) console.log(JSON.stringify(decodedModel, null, 2))
