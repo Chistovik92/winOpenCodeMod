@@ -1,6 +1,6 @@
 {
   "name": "winopencodemod",
-  "version": "2.4.3",
+  "version": "2.4.5",
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
@@ -16,7 +16,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@opencode/plugin": "^2.4.3",
+    "@opencode/plugin": "^2.4.5",
     "effect": "4.1.0"
   },
   "devDependencies": {
