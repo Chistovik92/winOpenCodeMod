@@ -1,0 +1,16 @@
+#:schema ../node_modules/@opencode/plugin/gui-experimental/plugin.schema.json
+id = "winopencodemod"
+name = "winOpenCodeMod"
+version = "0.4.0"
+contract = "1.23"
+description = "Custom OpenAI-compatible providers, bulk import and AI Star activation in Settings > Providers"
+entry = "init.js"
+os = ["windows"]
+capabilities = ["server-rpc"]
+
+[[settings_search]]
+id = "settings-providers-add"
+page = "winopencodemod-provider"
+title = "Providers"
+description = "Add, edit, import and delete custom OpenAI-compatible providers"
+keywords = "provider custom openai compatible base url api key models import aistar"

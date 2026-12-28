@@ -1,54 +1,64 @@
 ﻿# winOpenCodeMod
 
-A GUI plugin for OpenCode Desktop that restores the v1.19.x **Custom provider** form
-inside **Settings в†’ Providers**. It lets you add, edit and delete custom
-OpenAI-compatible providers without editing `opencode.json` by hand.
+Плагин для OpenCode Desktop 2.6.x, который возвращает форму **Custom provider** из v1.19.x
+в **Settings → Providers**: добавление, редактирование, импорт и удаление кастомных
+OpenAI-совместимых провайдеров без ручной правки `opencode.json`.
 
-> **Versioning:** the plugin version mirrors the OpenCode Desktop / `@opencode/plugin`
-> release it is built against (currently **2.4.5**). The plugin is verified with
-> `typecheck` + `build` + `smoke` against that exact SDK version.
->
-> At runtime the host always supplies its own `@opencode/plugin` and `effect`, so the
-> copy in `node_modules` is only used for building and verifying. That makes a bump low-risk:
-> the checks below tell you whether the new SDK still accepts the plugin as is.
+> **Версия:** плагин собран и проверен против `@opencode/plugin` **2.6.7** (contract GUI `1.23`).
+> В OpenCode 2.6.0 старый Electron/SolidJS-рантайм GUI заменён на Psychoscript, поэтому
+> GUI-половина полностью перенесена в `gui-experimental/` (TOML-манифест + JS-модули).
+> Серверная половина (`src/index.ts`, `src/rpc.ts`) сохранила совместимость с 2.6.7.
 
-## What it does
+## Возможности
 
-- Adds a **Providers** settings page.
-- Reproduces the v1.19.x "Custom provider" form (fields, layout and copy, en + ru).
-- Persists custom providers in OpenCode plugin storage and re-applies them on every
-  reload via the provider transform, so they show up as selectable models.
+- Страница **Providers** в настройках (en + ru), команда в палитре для быстрого перехода.
+- Форма кастомного провайдера: ID, имя, Base URL, API-ключ, модели, дополнительные заголовки.
+- Переопределение и сброс уже установленных провайдеров.
+- Массовый импорт провайдеров из файлов через нативный диалог выбора.
+- Инструменты AI Star: активация, обновление списка моделей, запись в конфиг, удаление
+  захардкоженных моделей.
+- Провайдеры хранятся в plugin storage и переприменяются при каждой загрузке через
+  provider transform, поэтому сразу доступны в списке моделей.
 
-## Stack
+## Структура
 
-- TypeScript + Solid.js, bundled with Vite using the `@opencode/plugin/gui/vite` preset.
-- Server half: `src/index.ts` (provider transform + RPC).
-- GUI half: `src/gui.tsx` в†’ `dist/gui-experimental.cjs`.
+- `src/index.ts`, `src/rpc.ts` — серверная половина (трансформ провайдеров + RPC `winopencodemod`).
+- `gui-experimental/plugin.toml` — манифест окна (contract `1.23`, capability `server-rpc`).
+- `gui-experimental/init.js`, `page.js`, `dialogs.js`, `common.js` — GUI на Psychoscript.
+- `gui-experimental/locales/{en,ru}.json` — каталоги локализации хоста.
+- `scripts/check-gui.mjs`, `scripts/smoke.mjs`, `scripts/test-schema.mjs` — проверки.
 
-## Build
-
-```sh
-npm install
-npm run build        # produces dist/gui-experimental.cjs
-npm run typecheck    # tsc --noEmit
-```
-
-## Verify against the installed SDK
+## Сборка и проверка
 
 ```sh
-npm run smoke        # loads src/index.ts against the installed @opencode/plugin
-npm run test:schema  # decodes the plugin's provider/model objects with the real schemas
+npm.cmd install
+npm.cmd run build        # статическая проверка GUI против contract 1.23
+npm.cmd run typecheck    # tsc --noEmit для серверной половины
+npm.cmd run test:schema  # проверка объектов провайдера/модели реальными схемами
+npm.cmd run smoke        # 42 проверки серверной половины против установленного SDK
 ```
 
-`smoke` bundles the server half, calls `setup()` with a stubbed host and drives every
-RPC handler. It needs no network and never touches your real config: the handlers that edit
-`opencode.jsonc` run in a throwaway sandbox.
+`smoke` собирает серверную половину, вызывает `setup()` со заглушкой хоста и проходит
+все RPC-обработчики. Сеть не используется, реальный конфиг не трогается (правки
+`opencode.jsonc` идут в изолированную песочницу).
 
-## Install
+## Установка в OpenCode 2.6.x
 
-Add the plugin to `opencode.json` (desktop reads plugins from
-`C:\Users\<you>\.config\opencode\opencode.json` on Windows). Use the `plugins` key —
-the older `plugin` key is deprecated:
+Установите плагин командой:
+
+```sh
+opencode plugin add E:/Git/winOpenCodeMod
+```
+
+При первом запуске подтвердите запрошенные разрешения (`server-rpc` нужен для вызовов RPC
+серверной половины из GUI). Для разработки перезагрузка GUI без перезапуска приложения:
+
+```sh
+opencode --plugin-hot
+```
+
+Альтернатива — добавить путь в `opencode.json` (`C:\Users\<you>\.config\opencode\opencode.json`
+на Windows):
 
 ```json
 {
@@ -57,4 +67,8 @@ the older `plugin` key is deprecated:
 }
 ```
 
-Then open **Settings в†’ Providers** and use **Add provider**.
+Затем откройте **Settings → Providers** и нажмите **Add provider**.
+
+## Язык общения
+
+В этом проекте общение с пользователем ведётся **на русском языке** (см. `AGENTS.md`).

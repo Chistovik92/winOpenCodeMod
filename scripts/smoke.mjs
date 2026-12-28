@@ -194,11 +194,13 @@ const main = async () => {
   const methods = Object.keys(definition?.methods ?? {})
   check("RPC has a handler for every declared method", same([...methods].sort(), Object.keys(host.handlers).sort()), `${methods.join(", ")}`)
 
-  // The GUI bundle calls these over RPC; a name the server no longer declares
+  // The GUI half calls these over RPC; a name the server no longer declares
   // would only fail inside the running desktop app.
-  const guiSources = [join(root, "src", "gui.tsx"), ...readdirSync(join(root, "src", "gui")).filter((name) => name.endsWith(".tsx")).map((name) => join(root, "src", "gui", name))]
+  const guiDir = join(root, "gui-experimental")
   const guiCalls = new Set(
-    guiSources.flatMap((file) => [...readFileSync(file, "utf8").matchAll(/\brpc\((?:ProviderRpc)?\)\.(\w+)\(/g)].map((match) => match[1])),
+    readdirSync(guiDir)
+      .filter((name) => name.endsWith(".js"))
+      .flatMap((name) => [...readFileSync(join(guiDir, name), "utf8").matchAll(/\brpc\("(\w+)"/g)].map((match) => match[1])),
   )
   check("every RPC method the GUI calls is declared by the server", [...guiCalls].every((method) => methods.includes(method)), `${[...guiCalls].sort().join(", ")}`)
 
