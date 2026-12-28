@@ -84,3 +84,25 @@ RPC: `POST /api/rpc/winopencodemod/<method>`; `{"input":{}}` допустим, �
 снимал `revision` из запроса, добавлял `x-opencode-build-mismatch: 0` и менял
 `is_local_sidecar=false` (другой `ServerKey`), поэтому нативный путь через прокси не проверялся.
 Текущее состояние: `28895`/`28896` остановлены, слушается только `28894`.
+
+## 4. База для 0.4.4 (отложено до следующей сессии, релиз не публиковать)
+
+- По указанию пользователя всё зафиксировано в git на базе `v0.4.3` (`abe471d`), версия не поднята.
+- **Два пункта «Провайдеры» в настройках.** Скриншот «не работает» показывает встроенную страницу
+  с описанием «Настройки провайдеров будут доступны здесь.» (`settings.providers.description`,
+  `opencode-i18n/locales/official/ru.json:1300`), а не страницу плагина. Плагин регистрирует
+  отдельную `Page::Plugin("winopencodemod-provider")` с тем же заголовком
+  (`gui-experimental/init.js:141-155`); хост (`features/settings/src/shell.rs:69-88`) не заменяет
+  встроенную `Page::Providers`. Контракт `1.23` разрешает `page: "general" | "servers"`, но не
+  `"providers"` (`contract.json:162-165,2252-2262`). Варианты для 0.4.4: уникальный заголовок
+  страницы/команды (например, «Провайдеры winOpenCodeMod») + явная инструкция в README и проверка
+  в реальном окне Settings.
+- **«Импорт из файла» нативно не открывает диалог** (`gui-experimental/page.js:224-264`,
+  `Workspace.PickFileAsync`). При клике на `@e120` нет ни ошибок в консоли, ни `CabinetWClass`,
+  `browser.dialog({action:"get"})` → `dialog:null`; через прокси `28895` диалог открывался.
+  Цепочка хоста: `fs_net_adapter.rs:311` → `services/mod.rs:713` → `workspace.rs:640`
+  (`is_window = self.vmx.half.kind == Kind::Window`) → `cx.rs:234` → `requests.rs:67` →
+  `dispatch.rs:449 tx.open_files`. Требуется либо устранить причину, либо дать запасной путь
+  ввода пути/содержимого. Полный разбор — `INVESTIGATION.md`, раздел 7.
+- Диагностические артефакты (вне репозитория): `C:\Users\Chist\AppData\Local\Temp\opencode\`
+  (`gui-proxy-28895-v2.js`, `desktop-restart.err`, `click_native.ps1`, `oc267\v267.zip`).

@@ -155,6 +155,8 @@ RPC `aiStarUpdateModels` → `{"output":{"count":61}}`, «Импорт из фа
 Прокси менял **и** протокол (`include=files`, снимал `revision`, подставлял константу
 `5e37d996...`, `x-opencode-build-mismatch: 0`), **и** `is_local_sidecar=false` (отдельный `ServerKey`),
 поэтому нативный путь через прокси не проверялся. **Прокси не является обязательным** (гипотеза #15 опровергнута).
+Единственное наблюдаемое отличие прокси от нативного пути — «Импорт из файла» (`Workspace.PickFileAsync`):
+через прокси диалог открывался, нативно — нет (подробности в разделе 7).
 
 ### Почему контрибуции не появляются в `/api/plugin` и `plugins.contributions`
 
@@ -233,7 +235,57 @@ RPC `aiStarUpdateModels` → `{"output":{"count":61}}`, «Импорт из фа
 
 ## 6. Состояние релиза
 
-- Коммит `6c8a571`, тег `v0.4.2` запушены; GitHub release `v0.4.2` содержит регресс `rev`.
-- Исправление `rev`, 24 проверки `check-gui.mjs`, `plugin.toml` `0.4.3` и документация готовятся к коммиту
-  как следующий релиз `v0.4.3`.
+- Коммит `abe471d`, тег и GitHub release `v0.4.3` запушены; репозиторий чист.
 - Нативная работа без прокси подтверждена на `0.4.3` (диалог доверия принят, страница/диалоги/RPC работают).
+- Следующий патч готовится как `0.4.4`; версия в `plugin.toml` пока не поднималась, релиз не публиковался
+  (по указанию пользователя работа остановлена до следующей сессии).
+
+---
+
+## 7. Разбор скриншота «не работает» (Setting → Провайдеры, база для 0.4.4)
+
+Скриншот пользователя показывает встроенную страницу «Провайдеры» с описанием
+**«Настройки провайдеров будут доступны здесь.»** и списком встроенных провайдеров, а не
+страницу плагина.
+
+- Эта фраза — официальная строка `settings.providers.description`
+  (`opencode-i18n/locales/official/ru.json:1300`), которую хост выводит в двух местах:
+  `features/settings/src/pages/providers/view.rs:258` (встроенная страница `Page::Providers`)
+  и `features/settings/src/pages/mod.rs:704` (`unavailable_page_meta`, когда выбранный сервер
+  недоступен). У нашей страницы под тем же заголовком другое описание
+  (`gui-experimental/locales/ru.json`: «Добавьте совместимый с OpenAI провайдер по базовому URL.»).
+  Значит, был открыт **встроенный** пункт «Провайдеры», а не плагиновский.
+- Причина путаницы: `ctx.AddSettingsPage({ id: "winopencodemod-provider", title: t("settings.providers.title"), ... })`
+  (`gui-experimental/init.js:141-155`) регистрирует отдельную
+  `Page::Plugin("winopencodemod-provider")` с тем же отображаемым именем «Провайдеры».
+  Хост (`features/settings/src/shell.rs:69-88`) добавляет все `plugin_pages` отдельным пунктом
+  в навигации; встроенная `Page::Providers` не заменяется и не переименовывается.
+  В меню настроек получаются два пункта «Провайдеры»: первый — встроенный (пустая заглушка/каталог),
+  второй — наш.
+- Контракт `1.23` (`contract.json:2252-2262`) поддерживает `page: "general" | "servers"`
+  для встраивания секции во встроенную страницу, но **`"providers"` в `HostSettingsPage` нет**:
+  перехватить/заменить встроенную страницу «Провайдеры» через `AddSettingsPage` нельзя.
+  Поэтому для `0.4.4` нужно либо дать нашей странице уникальный заголовок
+  (например, «Провайдеры winOpenCodeMod» / «Custom providers»), либо акцентировать
+  команду в палитре `Layout.OpenSettings("winopencodemod-provider")` и описание в README,
+  либо оба варианта; проверять реальное окно Settings, а не только `?settings=` вкладку.
+- Дополнительно: на вкладке `http://127.0.0.1:28894/?settings=` наша страница отрисовывалась
+  (кнопки «Добавить провайдер», «Импорт из файла», диалоги, `aiStarUpdateModels` → `61`),
+  что подтверждает работу GUI-плагина именно на `Page::Plugin`, а не на `Page::Providers`.
+- **Открытый дефект нативной кнопки «Импорт из файла»** (`gui-experimental/page.js:224-264`):
+  `Workspace.PickFileAsync(...)` не открывает системный диалог при клике по `@e120` — ни
+  `browser.click`, ни `b.click()`, ни `dispatchEvent(new PointerEvent('click', {isTrusted:false}))`
+  не вызывают `tx.open_files`; `browser.dialog({action:"get"})` → `dialog:null`;
+  `EnumWindows` показывает только `RuneWindow 'OpenCode'`, `Rune Thread Event Target`,
+  «Настройки», Яндекс, `Progman`. В `desktop-restart.err` ошибок нет.
+  Хост-цепочка 2.6.7: `fs_net_adapter.rs:311 pick_file_async` → `check_server_scope`
+  (`services/mod.rs:713-721`, проходит при `origin=None` или совпадении с активным сервером) →
+  `workspace.rs:640 pick_file` (`if !is_window { done.resolve(None); return; }`,
+  `is_window = self.vmx.half.kind == Kind::Window`) → `FsNetRequest::PickFile` →
+  `fs_net_adapter.rs:58 ask` → `cx.rs:234 ask` (`pending_requests.push`) →
+  `requests.rs:67 carry_out_bounded_impl` → `dispatch.rs:449 Request::PickFile` → `tx.open_files`.
+  В `contract.json` `Workspace.PickFileAsync` не требует capability, `halves: ["window","app"]`,
+  `yields: true`. На пути через прокси `28895` (`is_local_sidecar=false`, другой `ServerKey`)
+  диалог выбора файла открывался (`CabinetWClass`), то есть дефект специфичен для нативного
+  LocalSidecar-окна. Для `0.4.4`: довести диагностику `is_window`/`require_active_server`/
+  trusted user gesture или добавить запасной путь ввода пути/содержимого файла.
