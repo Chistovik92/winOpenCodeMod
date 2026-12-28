@@ -1,7 +1,7 @@
 #:schema ../node_modules/@opencode/plugin/gui-experimental/plugin.schema.json
 id = "winopencodemod"
 name = "winOpenCodeMod"
-version = "0.4.2"
+version = "0.4.3"
 contract = "1.23"
 description = "Custom OpenAI-compatible providers, bulk import and AI Star activation in Settings > Providers"
 entry = "init.js"

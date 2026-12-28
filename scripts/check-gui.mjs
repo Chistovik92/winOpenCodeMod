@@ -170,6 +170,55 @@ const missingKeys = [...usedKeys].filter((k) => !(k in en) || !(k in ru))
 check("locales/en.json and ru.json cover every key used by the GUI", missingKeys.length === 0 && Object.keys(en).length === Object.keys(ru).length, missingKeys.join(", "))
 check("locale catalogs are valid JSON", Object.keys(en).length > 0 && Object.keys(ru).length === Object.keys(en).length)
 
+// Instantiate init.js in a sandboxed VM and verify the `services` object handed to page.js
+// and dialogs.js contains every symbol they access (s.rev, s.t, s.rpc, ...).
+const initText = readFileSync(join(gui, "init.js"), "utf8")
+const requiredServices = new Set()
+for (const f of jsFiles.filter((f) => f !== join(gui, "init.js"))) {
+  const text = readFileSync(f, "utf8")
+  for (const m of text.matchAll(/\bs\.(\w+)/g)) requiredServices.add(m[1])
+}
+let services = null
+try {
+  const fakeSignal = () => ({ Version: () => 0, Fire: () => {}, Connect: () => {} })
+  const fakeEditor = () => ({ Version: () => 0, Text: () => "", SetText: () => {}, Changed: { Connect: () => {} } })
+  const fakeService = (name) => name === "I18n" ? { T: (key) => key } : {}
+  const ctx = {
+    GetService: fakeService,
+    CreateSignal: fakeSignal,
+    CreateEditor: fakeEditor,
+  }
+  let defineWindow = null
+  const fakePlugin = { defineWindow: (fn) => { defineWindow = fn } }
+  const fakeRequire = (id) => {
+    if (id === "@opencode/plugin") return fakePlugin
+    if (id === "./page.js") return { render: (_v, s) => { services = s } }
+    if (id === "./dialogs.js") return { render: () => null }
+    throw new Error(`unexpected require in init.js: ${id}`)
+  }
+  let settingsPage = null
+  ctx.AddSettingsPage = (entry) => { settingsPage = entry }
+  ctx.AddDialog = () => {}
+  ctx.AddCommand = () => {}
+  new Script(initText, { filename: join(gui, "init.js") }).runInNewContext({
+    require: fakeRequire,
+    module: { exports: {} },
+    task: { spawn: () => {} },
+  })
+  if (typeof defineWindow !== "function") throw new Error("defineWindow was not called")
+  defineWindow(ctx)
+  if (!settingsPage || typeof settingsPage.render !== "function") throw new Error("AddSettingsPage was not called")
+  const fakeV = { Memo: (_key, _version, fn) => fn() }
+  settingsPage.render(fakeV)
+  if (!services || typeof services !== "object") throw new Error("no services object passed to page.render")
+} catch (err) {
+  check("init.js exposes services required by page.js and dialogs.js", false, err.message)
+}
+if (services) {
+  const missing = [...requiredServices].filter((k) => !(k in services))
+  check("init.js exposes services required by page.js and dialogs.js", missing.length === 0, missing.join(", "))
+}
+
 console.log("")
 console.log(failed === 0 ? `GUI CHECK OK: ${passed} checks passed` : `GUI CHECK FAILED: ${failed} failed, ${passed} passed`)
 process.exit(failed === 0 ? 0 : 1)

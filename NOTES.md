@@ -1,67 +1,86 @@
 # Память проекта: совместимость с OpenCode 2.6.7 и запуск GUI
 
 Все даты: 28.12.2026. Требование общения на русском языке сохраняется (`AGENTS.md`, `README.md`).
+Полный журнал расследования, проверенных фактов и опровергнутых гипотез — в `INVESTIGATION.md`.
 
-## 1. Итог: GUI работает в OpenCode Desktop 2.6.7
+## 1. Итог: GUI работает нативно в OpenCode Desktop 2.6.7
 
 - Плагин портирован на GUI-контракт Psychoscript `1.23` (`@opencode/plugin 2.6.7`):
   `gui-experimental/plugin.toml`, `init.js`, `page.js`, `dialogs.js`, `common.js`,
   `locales/{en,ru}.json`. Удалены `src/gui.tsx`, `src/gui/*.tsx`, `vite.config.ts`.
 - `package.json`: версия `2.6.7`, зависимость `@opencode/plugin ^2.6.7`, добавлен
-  `scripts/check-gui.mjs` (23 проверки) и `exports["./gui-experimental"]: "./gui-experimental/plugin.toml"`.
+  `scripts/check-gui.mjs` (24 проверки) и `exports["./gui-experimental"]: "./gui-experimental/plugin.toml"`.
   Без `exports` хост отдавал `404 No active plugin with a ./gui-experimental manifest: winopencodemod`.
-- **Исправление, снявшее карточку ошибки страницы:**
-  - `gui-experimental/page.js:2`: добавлены `DESC_TEXT`, `LINK_TEXT` в деструктуризацию `require("./common.js")`.
-  - `gui-experimental/init.js`: в объект `services` добавлена функция `t` (ранее вместо неё
-    передавался `rev`), из-за чего `page.js` падал с `TypeError: t is not a function at render`.
-  - Диагностика текста исключения выполнена через временную обёртку `page.render` с
-    `Console.Error` / `App.WriteDataFileAsync`; после нахождения причины обёртка удалена.
-- `gui-experimental/plugin.toml`: `version = "0.4.2"`, `contract = "1.23"`,
-  `capabilities = ["server-rpc"]`. Ограничение `os = ["windows"]` убрано (по контракту
-  `os` опционально; плагин работает на всех платформах).
+- `gui-experimental/plugin.toml`: `version = "0.4.3"` (в `v0.4.2` было `0.4.2`), `contract = "1.23"`,
+  `capabilities = ["server-rpc"]`. Ограничение `os = ["windows"]` убрано: `boot.rs:187` проверяет
+  `m.os.is_empty() || m.os.contains(&here)`.
+- Исправлен регресс коммита `6c8a571` / тега `v0.4.2`: в `services` файла `gui-experimental/init.js`
+  возвращён `rev` рядом с `t`. Без `rev` падали 15 вызовов `s.rev.Fire()` в `dialogs.js` и `page.js:79,83`.
+  `scripts/check-gui.mjs` теперь инстанцирует `init.js` в `node:vm` и проверяет обязательные ключи `services`.
 - `AGENTS.md`: по прямому указанию пользователя удалено правило о запрете правки файлов
   агентом; требование русского языка сохранено.
 
 ## 2. Проверки
 
-- `npm.cmd run build` (`GUI CHECK OK: 23 checks passed`)
+- `npm.cmd run build` (`GUI CHECK OK: 24 checks passed`)
 - `npm.cmd run typecheck`
 - `npm.cmd run test:schema`
 - `npm.cmd run smoke` (`SMOKE OK: 42 checks passed against @opencode/plugin 2.6.7`)
-- В живой вкладке `http://127.0.0.1:28895/?settings=` страница **Settings → Провайдеры**
-  отрисовывается полностью: кнопки «Добавить провайдер», «Импорт из файла», «Активировать»,
-  «Получить модели», «Записать в opencode.jsonc», «Убрать жёсткий список моделей»,
-  разделы «AI Star», «Пользовательские провайдеры», «Установленные провайдеры».
+- Нативная вкладка `http://127.0.0.1:28894/?settings=` (прокси `28895` остановлен):
+  страница **Settings → Провайдеры** полностью отрисовывается: кнопки «Добавить провайдер»,
+  «Импорт из файла», «Активировать», «Получить модели», «Записать в opencode.jsonc»,
+  «Убрать жёсткий список моделей», разделы «AI Star», «Пользовательские провайдеры»,
+  «Установленные провайдеры».
 - Открываются диалоги «Пользовательский провайдер» и «Активация AI Star».
-- Кнопка «Получить модели» вызывает RPC `aiStarUpdateModels` → `{"output":{"count":61}}`;
-  обновление состояния `busy` работает без ошибок рендера.
-- Кнопка «Импорт из файла» открывает нативный файловый диалог Windows (`CabinetWClass`)
-  через `Workspace.PickFileAsync`; после отмены `busy` сбрасывается.
+- RPC `aiStarUpdateModels` → `200 {"output":{"count":61}}`; кнопка «Получить модели» показывает
+  уведомление о результате без ошибок рендера.
+- Консоль вкладки чиста, в `desktop*.err` нет `sidecar GUI plugin sync failed` и ошибок VM.
 
-## 3. Локальная установка и диагностический прокси
+## 3. Локальная установка и нативный запуск
 
 - Desktop обновлён `2.5.1` → `2.6.7`; `/api/info` → `version: "2.6.7"`.
-- `C:\Users\Chist\.config\opencode\opencode.json` / `opencode.jsonc`:
-  `"plugins": ["E:/git/winOpenCodeMod"]`. `opencode plugin add` принимает только
-  npm/Git-спецификаторы, локальную папку подключают через `plugins`.
+- `C:\Users\Chist\.config\opencode\opencode.jsonc`: `"plugins": ["E:/git/winOpenCodeMod"]`.
+  `opencode plugin add` принимает только npm/Git-спецификаторы, локальную папку подключают через `plugins`.
 - `/api/plugin` → `winopencodemod`, `source: {type: local, path: E:\git\winOpenCodeMod}`,
   `features: {server: true, rpc: true, gui: true}`, `state.status: active`.
-- Для ручных API-запросов к `127.0.0.1:28894` работает Basic auth
-  `opencode:<password из opencode service get password>`:
-  ```powershell
-  $exe = "$env:LOCALAPPDATA\Programs\@opencode-aidesktop\opencode-cli.exe"
-  $p = & $exe service get password
-  $basic = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes("opencode:$p"))
-  $h = @{ Authorization = "Basic $basic" }
-  Invoke-RestMethod -Uri 'http://127.0.0.1:28894/api/plugin/gui?id=winopencodemod&include=files' -Headers $h
-  ```
-- Диагностический прокси `C:\Users\Chist\AppData\Local\Temp\opencode\gui-proxy-28895-v2.js`
-  (`28895 → 28896`) обходит расхождение upstream 2.6.7: запрос с `&revision=<hash>` возвращает
-  200 без поля `files`, из-за чего клиент не собирает бандл. Прокси нормализует URL, шлёт
-  `accept-encoding: identity`, декодирует gzip/deflate/br, подставляет стабильный `B` (SHA-256
-  содержимого `gui-experimental/`) и возвращает 7 файлов. `B` в прокси необходимо обновлять
-  и перезапускать процесс при каждом изменении файлов GUI; для стабильной работы без прокси
-  требуется исправление серверного `/api/plugin/gui` в OpenCode 2.6.7.
-- Диалог доверия принят; `rune.plugin_trust:srv:http://127.0.0.1:28895/winopencodemod`
-  совпадает с хешем диска/бандла.
-- RPC-конверт обязателен: `POST /api/rpc/winopencodemod/<method>` с `{"input":{}}`.
+- При `include_files=false` нативный сидкар читает `gui-experimental/` напрямую с диска
+  (`read_package_folder`, `sidecar/fetch.rs:539-543,576-606`), `record_key` = `winopencodemod`.
+- При первом запуске (и при каждом изменении файлов GUI, меняющем content hash) Desktop показывает
+  диалог «Включить плагин «winOpenCodeMod»?» (Package, `server-rpc`). После нажатия «Включить»
+  `plugins: record saving/saved: winopencodemod enabled=true trusted=<hash>` попадает в лог,
+  а `plugin_trust` в БД обновляется; страница и диалоги начинают работать.
+
+### Прямые запросы к локальному сервису
+
+Пароль не хардкодить: `opencode-cli.exe service get password`. Basic auth
+`opencode:<password>`, заголовок `Accept-Encoding: identity`:
+
+```powershell
+$exe = "$env:LOCALAPPDATA\Programs\@opencode-aidesktop\opencode-cli.exe"
+$p = & $exe service get password
+$basic = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes("opencode:$p"))
+$h = @{ Authorization = "Basic $basic" }
+Invoke-RestMethod -Uri 'http://127.0.0.1:28894/api/plugin/gui?id=winopencodemod&include=files' -Headers $h
+```
+
+RPC: `POST /api/rpc/winopencodemod/<method>`; `{"input":{}}` допустим, но не обязателен
+(`RpcInput = Struct({ input: optional(Schema.Unknown) })`).
+
+### Revision и хеш доверия
+
+- `GET /api/plugin/gui?id=winopencodemod` → базовый `revision`;
+  `GET ...&include=files` → производный `sha256(JSON.stringify([base_revision, files]))`
+  (`core/src/plugin.ts:68`, `ensure_ascii=False`, `separators=(',',':')`).
+  Ответ `200` без `files` на `&include=files&revision=<производный>` — штатный conditional-ответ
+  (`core/src/plugin.ts:69`), не баг.
+- Content hash папки `gui-experimental` (`rel + "\0" + bytes + "\0"`, отсортировано по rel)
+  для версии `0.4.3`: `e316a2af86101add5da38bb6ad29c7e9d02ae1f956e14253c76bfe8bf6ac4ad1`;
+  совпадает с `plugin_trust`.
+
+### Диагностический прокси (НЕ часть релиза)
+
+Прокси `28895` (`gui-proxy-28895-v2.js`) использовался только для diagnosis и **не требуется**
+для работы. Он подменял `revision` на константу, принудительно выставлял `include=files`,
+снимал `revision` из запроса, добавлял `x-opencode-build-mismatch: 0` и менял
+`is_local_sidecar=false` (другой `ServerKey`), поэтому нативный путь через прокси не проверялся.
+Текущее состояние: `28895`/`28896` остановлены, слушается только `28894`.
