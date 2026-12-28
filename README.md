@@ -44,28 +44,24 @@ npm.cmd run smoke        # 42 проверки серверной половин
 
 ## Установка в OpenCode 2.6.x
 
-Установите плагин командой:
-
-```sh
-opencode plugin add E:/Git/winOpenCodeMod
-```
-
-При первом запуске подтвердите запрошенные разрешения (`server-rpc` нужен для вызовов RPC
-серверной половины из GUI). Для разработки перезагрузка GUI без перезапуска приложения:
-
-```sh
-opencode --plugin-hot
-```
-
-Альтернатива — добавить путь в `opencode.json` (`C:\Users\<you>\.config\opencode\opencode.json`
-на Windows):
+Добавьте путь к папке плагина в `opencode.json` (`C:\Users\<you>\.config\opencode\opencode.json`
+на Windows) или в `opencode.jsonc`:
 
 ```json
 {
   "$schema": "https://opencode.ai/config.json",
-  "plugins": ["E:/Git/winOpenCodeMod"]
+  "plugins": ["E:/git/winOpenCodeMod"]
 }
 ```
+
+Команда `opencode plugin add` принимает только пакеты из npm-реестра или Git-спецификаторы,
+поэтому локальную папку подключают через `plugins` в конфиге. После изменения конфига
+перезапустите сервис (`opencode service stop` и `opencode service start`) или приложение.
+
+`opencode --plugin-hot` включает горячую перезагрузку плагинов для разработки.
+
+При первом запуске подтвердите запрошенные разрешения (`server-rpc` нужен для вызовов RPC
+серверной половины из GUI).
 
 Затем откройте **Settings → Providers** и нажмите **Add provider**.
 

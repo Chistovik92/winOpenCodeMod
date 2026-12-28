@@ -14,6 +14,7 @@ import { Script } from "node:vm"
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..")
 const gui = join(root, "gui-experimental")
+const pkg = JSON.parse(readFileSync(join(root, "package.json"), "utf8"))
 const dts = readFileSync(join(root, "node_modules/@opencode/plugin/gui-experimental/opencode.d.ts"), "utf8")
 const schema = JSON.parse(readFileSync(join(root, "node_modules/@opencode/plugin/gui-experimental/plugin.schema.json"), "utf8"))
 
@@ -65,6 +66,8 @@ check("plugin.toml version matches semver", new RegExp(schema.properties.version
 check("plugin.toml contract matches pattern", new RegExp(schema.properties.contract.pattern).test(manifest.contract))
 check("plugin.toml capabilities are valid", (manifest.capabilities ?? []).every((c) => schema.properties.capabilities.items.enum.includes(c)))
 check("plugin.toml entry exists", manifest.entry && statSync(join(gui, manifest.entry)).isFile())
+check("package.json exports ./gui-experimental manifest", pkg.exports?.["./gui-experimental"] === "./gui-experimental/plugin.toml", JSON.stringify(pkg.exports))
+check("package.json files includes gui-experimental", (pkg.files ?? []).includes("gui-experimental"))
 
 function listFiles(dir) {
   return readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
