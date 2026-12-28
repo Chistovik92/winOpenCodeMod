@@ -1,5 +1,5 @@
 // Settings > Providers page: AI Star actions, custom providers and installed providers.
-const { ui, ERROR_TEXT, EMPTY_TEXT, LABEL_TEXT, errorMessage } = require("./common.js");
+const { ui, ERROR_TEXT, EMPTY_TEXT, LABEL_TEXT, DESC_TEXT, LINK_TEXT, errorMessage } = require("./common.js");
 
 const PROVIDER_ID = /^[a-z0-9][a-z0-9-_]*$/;
 

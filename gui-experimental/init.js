@@ -47,7 +47,7 @@ module.exports = plugin.defineWindow((ctx) => {
         Toast,
         System,
         Workspace,
-        rev,
+        t,
         editors,
         state,
         refresh,
