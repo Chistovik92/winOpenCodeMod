@@ -1,4 +1,4 @@
-// Static verification of the Psychoscript GUI half against @opencode/plugin 2.6.x contract.
+// Static verification of the Psychoscript GUI half against @opencode/plugin 2.7.x contract.
 //
 // Checks:
 //   - plugin.toml parses as TOML and matches gui-experimental/plugin.schema.json
@@ -68,6 +68,8 @@ check("plugin.toml capabilities are valid", (manifest.capabilities ?? []).every(
 check("plugin.toml entry exists", manifest.entry && statSync(join(gui, manifest.entry)).isFile())
 check("package.json exports ./gui-experimental manifest", pkg.exports?.["./gui-experimental"] === "./gui-experimental/plugin.toml", JSON.stringify(pkg.exports))
 check("package.json files includes gui-experimental", (pkg.files ?? []).includes("gui-experimental"))
+check("package.json targets OpenCode 2.7.0 SDK", pkg.version === "2.7.0" && pkg.dependencies?.["@opencode/plugin"] === "^2.7.0", `${pkg.version} / ${pkg.dependencies?.["@opencode/plugin"]}`)
+check("plugin.toml version is 0.4.4", manifest.version === "0.4.4", manifest.version)
 
 function listFiles(dir) {
   return readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
@@ -163,7 +165,7 @@ const dialogsText = readFileSync(join(gui, "dialogs.js"), "utf8")
 check("dialog validation reads model/header editors, not raw string fields", !/\b(?:model|header|h)\.(?:id|name|key|value)\.trim\(\)/.test(dialogsText))
 check("blank model/header rows initialize string fields", /blankModel[\s\S]*?id: ""[\s\S]*?\n\}/.test(dialogsText) && /blankHeader[\s\S]*?key: ""[\s\S]*?\n\}/.test(dialogsText))
 check("no diagnostic DBG toasts remain in GUI", !/\bDBG\b/.test(guiText))
-check("docs links use ui.markdown onLink so onLink fires in desktop 2.6.7", (guiText.match(/\bui\.markdown\(\{[\s\S]*?source:\s*`\[\$\{t\("provider\.custom\.description\.link"\)\}\]\(https:\/\/opencode\.ai\/docs\/providers\/#custom\)`/g) ?? []).length >= 2 && (guiText.match(/onLink:\s*\(ev\)\s*=>\s*s\.Links\.Open/g) ?? []).length >= 2)
+check("docs links use ui.markdown onLink so onLink fires in desktop 2.6.7/2.7.0", (guiText.match(/\bui\.markdown\(\{[\s\S]*?source:\s*`\[\$\{t\("provider\.custom\.description\.link"\)\}\]\(https:\/\/opencode\.ai\/docs\/providers\/#custom\)`/g) ?? []).length >= 2 && (guiText.match(/onLink:\s*\(ev\)\s*=>\s*s\.Links\.Open/g) ?? []).length >= 2)
 
 const en = JSON.parse(readFileSync(join(gui, "locales/en.json"), "utf8"))
 const ru = JSON.parse(readFileSync(join(gui, "locales/ru.json"), "utf8"))

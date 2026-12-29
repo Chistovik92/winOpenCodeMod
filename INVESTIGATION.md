@@ -7,10 +7,10 @@
 слушается только `28894`) показывает страницу **Провайдеры winOpenCodeMod**, открываются диалоги
 «Пользовательский провайдер» и «Активация AI Star», RPC-вызовы работают, `plugin_trust` обновляется
 нативным сидкаром при каждом изменении файлов GUI. Нативно подтверждены добавление, редактирование,
-удаление и импорт провайдеров, а также открытие ссылки «документацию по провайдерам» во встроенной
-браузерной панели. Добавленные провайдеры видны во встроенной вкладке «Провайдеры»
-(«Подключённые провайдеры»), но управление внутри хост-страницы ограничено contract `1.23`
-(раздел 8).
+удаление и импорт провайдеров, а также открытие ссылки «документацию по провайдерам». Добавленные
+провайдеры видны во встроенной вкладке «Провайдеры» («Подключённые провайдеры»), но управление
+внутри хост-страницы ограничено contract `1.23` (раздел 8). Совместимость с **OpenCode v2.7.0**
+проверена по исходникам и прогону всех проверок плагина против SDK `2.7.0` (раздел 9).
 
 ---
 
@@ -115,8 +115,8 @@
 - Возвращено `rev,` рядом с `t,` в `services` (`init.js`, 5993 байта).
 - `scripts/check-gui.mjs`: добавлена инстанциация `init.js` в `node:vm` + проверка ключей `services`,
   требуемых `page.js`/`dialogs.js` (после моков `editor.Changed.Connect`, `I18n.T`).
-  Итог: `GUI CHECK OK: 28 checks passed`.
-- Все проверки зелёные: `npm.cmd run build` (28 checks), `npm.cmd run typecheck`,
+  Итог: `GUI CHECK OK: 30 checks passed`.
+- Все проверки зелёные: `npm.cmd run build` (30 checks), `npm.cmd run typecheck`,
   `npm.cmd run test:schema` (`Decode Provider.Info OK`, `Decode Model.Info OK`),
   `npm.cmd run smoke` (`SMOKE OK: 42 checks passed against @opencode/plugin 2.6.7`).
 
@@ -142,8 +142,9 @@
   - `29afd51b76f6959d23bf4cb0c17ba9103ddf711fa2f7b8f4cb0bc87c3be8bc2b` (до возврата `rev`),
   - `fcbeba0fdd69281e58a5aa1cd88ab5b3a7a23f979276b30f182c49397560518c` (после возврата `rev`),
   - `e316a2af86101add5da38bb6ad29c7e9d02ae1f956e14253c76bfe8bf6ac4ad1` (после `0.4.3`),
-  - `d44cc5d9bbabd81a6066480a449ed54a855bb06a31074b10f45ec8bb1fc59c39` (текущий, с уникальным
-    заголовком, нативной ссылкой документации, `rpcResult` и fallback «Импорт из файла»).
+  - `d44cc5d9bbabd81a6066480a449ed54a855bb06a31074b10f45ec8bb1fc59c39` (после уникального
+    заголовка, нативной ссылки документации, `rpcResult` и fallback «Импорт из файла»),
+  - `3d425e51d1210337d0657597941b8e314aaa80dee93f30a7758468248c8b235f` (текущий, `0.4.4` для `2.7.0`).
 - Нативный adopt подтверждён в логе `desktop-restart.err`:
   `plugins: record saving/saved: winopencodemod enabled=true trusted=fcbeba0fdd69`, затем
   `plugins: record saving/saved: winopencodemod enabled=true trusted=e316a2af8610`;
@@ -261,6 +262,8 @@ RPC `aiStarUpdateModels` → `{"output":{"count":61}}`, «Импорт из фа
 | 26 | `ui.rich onLink` срабатывает нативно | ОПРОВЕРГНУТА | хост-обработчик есть только у `ui.markdown` (`markdown.rs:262-278`); `ui.rich` `onLink` игнорируется |
 | 27 | `System.OpenExternal` vs `Links.Open` различаются при блокировке popup | ПОДТВЕРЖДЕНА | `System.OpenExternal` подавляется CEF popup blocker; `Links.Open` (`ui_bindings.rs:415-435` → `dispatch.rs:347-354` → `links.rs:69`) открывает ссылку во встроенной панели. Важна физическая инъекция `HostMsg::Pointer`/`Key`: агентский `Input.*` сбрасывает `popup_credit` |
 | 28 | Нативная кнопка «Импорт из файла» не работает без прокси | ОПРОВЕРГНУТА (обойдено) | `Workspace.PickFileAsync` может вернуть `null` при подавленном Win32-диалоге; добавлен fallback `Dialog.PromptAsync` с передачей `path`/`paths` в `importProviders` (`src/index.ts`, `src/rpc.ts`) |
+| 29 | OpenCode `2.7.0` изменил GUI-контракт или серверное API плагина | ОПРОВЕРГНУТА | `contract.json` 2.7.0 побайтово равен 2.6.7 (`1.23`); `providers/view.rs`, `markdown.rs`, `ui_bindings.rs`, `workspace.rs`, `core/src/plugin.ts`, `protocol/src/groups/rpc.ts`, `server/src/handlers/{plugin,rpc}.ts` без изменений; прогон `build` (30), `typecheck`, `test:schema`, `smoke` (42) против SDK `2.7.0` зелёный (раздел 9) |
+| 30 | `Links.Open` в `2.7.0` всегда открывает встроенную панель, как в `2.6.7` | ОПРОВЕРГНУТА (изменилось) | `links.rs:79` в `2.7.0`: `let open = if agent { Pane } else { Click }`; плагин всегда `in_tool = false` (`ui_bindings.rs:415`), поэтому место открытия задаёт `Settings → Browser → Open links in` (по умолчанию `false` → системный браузер, Shift инвертирует) |
 
 ### Аудит гипотез по хост-странице «Провайдеры» (дополнительно)
 
@@ -275,12 +278,12 @@ RPC `aiStarUpdateModels` → `{"output":{"count":61}}`, «Импорт из фа
 
 ## 6. Состояние релиза
 
-- Коммит `abe471d`, тег и GitHub release `v0.4.3` запушены; затем `ee3cd7a` (документация).
+- Коммит `abe471d`, тег и GitHub release `v0.4.3` запушены; затем `2848865` (нативные правки GUI + документация).
 - Нативная работа без прокси подтверждена на `0.4.3` и в последующих правках (диалог доверия принят,
   страница/диалоги/RPC/импорт/удаление/ссылка работают).
-- `plugin.toml` остаётся на `version = "0.4.3"`; тег/release `0.4.4` **не создавались** по указанию
-  пользователя. Накопленные правки (10 файлов + документация) подлежат коммиту и пушу в `main`
-  без bump версии.
+- Выпуск **`v0.4.4`** (`plugin.toml version = "0.4.4"`, `package.json version = "2.7.0"`,
+  `@opencode/plugin ^2.7.0`): таргет **OpenCode Desktop 2.7.0**, GUI contract остаётся `1.23`.
+  Тег и GitHub release `v0.4.4` созданы после всех проверок.
 
 ---
 
@@ -335,4 +338,46 @@ RPC `aiStarUpdateModels` → `{"output":{"count":61}}`, «Импорт из фа
     в `Page::Providers`, ни заменить её обработчики, ни вызвать хост-действия редактирования/удаления.
 - **Итог:** список, изменение и удаление выполняются на странице **Провайдеры winOpenCodeMod**
   (нативно подтверждены); добавленные провайдеры видны во встроенной вкладке «Провайдеры».
-  Изменение хост-страницы требует правок Desktop 2.6.7 вне этого репозитория.
+  Изменение хост-страницы требует правок Desktop 2.6.7/2.7.0 вне этого репозитория.
+
+---
+
+## 9. Совместимость с OpenCode v2.7.0 (база для `0.4.4`)
+
+Релиз `v2.7.0` (`github.com/anomalyco/opencode`, 29.12.2026) проверен по исходникам
+`opencode-2.7.0` и прогону всех проверок плагина против `@opencode/plugin 2.7.0` /
+`@opencode/schema 2.7.0`.
+
+- **GUI-контракт:** `packages/desktop/crates/opencode-plugin-spec/contract.json` в `2.7.0`
+  **побайтово идентичен** `2.6.7`: `contract = "1.23"`, `HostSettingsPage = general|servers`,
+  те же сервисы, UI-ноды, свойства, токены и иконки. Граница из раздела 8 сохраняется.
+- **Хост-файлы без изменений:** `features/settings/src/pages/providers/view.rs`,
+  `apps/desktop/src/plugin_host/ui/nodes/markdown.rs`,
+  `apps/desktop/src/plugin_host/services/{ui_bindings,workspace,mod}.rs`,
+  `apps/desktop/src/plugin_host/runtime/sidecar.rs`, `sidecar/fetch.rs`,
+  `core/src/plugin.ts`, `core/src/plugin/gui.ts`, `protocol/src/groups/rpc.ts`,
+  `server/src/handlers/{plugin,rpc}.ts`, `crates/opencode-plugin-runtime/src/sources/memory.rs`.
+- **Серверное API:** в `packages/plugin` изменились только `package.json` (`2.7.0`), `host.ts`
+  (канонизация symlink, исключение TUI-манифестов `contract 2.x`), `source*.ts`,
+  `promise/adapter.ts`; `Plugin.define`, `ctx.storage`, `ctx.provider.transform`,
+  `ctx.rpc.register`, `Provider.Info`, `Model.Info` не менялись.
+- **Единственное поведенческое изменение для плагина:** `features/browser/src/links.rs:79` —
+  `route_plugin_web_or_app_link` для не-tool вызовов (`Links.Open` из плагина) переключён с
+  `LinkOpen::Pane` на `LinkOpen::Click`. Поскольку `ui_bindings.rs:415` вызывает его с
+  `in_tool = false`, место открытия ссылки «документацию по провайдерам» в `2.7.0` определяет
+  настройка `Settings → Browser → Open links in` (`browser_links_in_opencode`, по умолчанию
+  `false` → системный браузер; включите **OpenCode** для встроенной панели, Shift инвертирует).
+  Принудительно открыть во встроенной панели без capability `embeds` нельзя, а
+  `Browser.OpenAsync` из окна настроек возвращает `null` при отсутствии routed session.
+  Поэтому обработчик оставлен на `ui.markdown onLink` → `Links.Open` (без эскалации прав),
+  а поведение зафиксировано в `README.md` и комментарии `gui-experimental/page.js`.
+- **Исправления для `0.4.4`:** `gui-experimental/plugin.toml` → `version = "0.4.4"`;
+  `package.json` → `version = "2.7.0"`, `@opencode/plugin = "^2.7.0"`;
+  `scripts/check-gui.mjs` — 2 новые проверки соответствия версий (30 всего) и уточнённый
+  комментарий про `2.7.x`; `gui-experimental/page.js` — комментарий про `LinkOpen::Click`.
+- **Проверки против SDK `2.7.0`:** `npm.cmd run build` (`GUI CHECK OK: 30 checks passed`),
+  `npm.cmd run typecheck` (чисто), `npm.cmd run test:schema` (`Decode Provider.Info OK`,
+  `Decode Model.Info OK`), `npm.cmd run smoke` (`SMOKE OK: 42 checks passed against
+  @opencode/plugin 2.7.0`).
+- **Не проверено нативно:** запуск Desktop `2.7.0` с этим плагином не выполнялся (локально
+  установлен `2.6.7`); совместимость подтверждена исходниками `v2.7.0` и тестами против SDK `2.7.0`.

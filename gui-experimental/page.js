@@ -208,11 +208,13 @@ function render(v, s) {
             }
         });
 
-    // `ui.markdown` `onLink` is the only link-click handler wired in desktop 2.6.7
-    // (`markdown.rs:262-278`); `ui.rich` `onLink` has no host handler.
-    // `Links.Open` routes a web URL into the app's browser pane
-    // (`ui_bindings.rs:415-435` → `dispatch.rs:347-354` → `links.rs:69`),
-    // whereas `System.OpenExternal` is suppressed by CEF's popup blocker here.
+    // `ui.markdown` `onLink` is the only link-click handler wired in desktop
+    // 2.6.7/2.7.0 (`markdown.rs:262-278`); `ui.rich` `onLink` has no host handler.
+    // `Links.Open` reaches `route_plugin_web_or_app_link` (`ui_bindings.rs:415`
+    // → `dispatch.rs` → `links.rs`): in 2.7.0 non-tool plugin calls use
+    // `LinkOpen::Click`, so the target follows `Settings > Browser > Open links in`
+    // (OpenCode pane vs OS browser, Shift inverts); in 2.6.7 they used `Pane`.
+    // `System.OpenExternal` is suppressed by CEF's popup blocker in both.
     const docsRow = ui.row({ gap: 4, align: "center", wrap: true }, [
         ui.text(t("provider.custom.description.prefix"), DESC_TEXT),
         ui.markdown({
