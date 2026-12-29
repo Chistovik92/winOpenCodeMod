@@ -13,6 +13,7 @@ module.exports = plugin.defineWindow((ctx) => {
     const Layout = ctx.GetService("Layout");
     const Toast = ctx.GetService("Toast");
     const System = ctx.GetService("System");
+    const Links = ctx.GetService("Links");
     const Workspace = ctx.GetService("Workspace");
 
     const rev = ctx.CreateSignal();
@@ -46,6 +47,7 @@ module.exports = plugin.defineWindow((ctx) => {
         Layout,
         Toast,
         System,
+        Links,
         Workspace,
         rev,
         t,
@@ -55,6 +57,7 @@ module.exports = plugin.defineWindow((ctx) => {
         version,
         rpc,
         toastError,
+        rpcResult,
         closeDialog,
         openForm,
         openExternalForm,
@@ -71,7 +74,7 @@ module.exports = plugin.defineWindow((ctx) => {
         task.spawn(async () => {
             try {
                 const res = await rpc("list", {});
-                state.data = res && res.ok ? res.json : null;
+                state.data = rpcResult(res);
                 if (!res || !res.ok) {
                     toastError(res);
                 }
@@ -86,6 +89,12 @@ module.exports = plugin.defineWindow((ctx) => {
 
     function rpc(method, input) {
         return Server.RpcAsync("winopencodemod", method, input);
+    }
+
+    // `Server.RpcAsync` resolves to a ServerResponse whose `json` is the raw
+    // HTTP body: `{ output: <rpc result> }` on 2xx, `{ message }` on errors.
+    function rpcResult(res) {
+        return res && res.ok ? res.json?.output ?? res.json : null;
     }
 
     function errorMessage(err) {
@@ -146,7 +155,7 @@ module.exports = plugin.defineWindow((ctx) => {
         entries: [
             {
                 id: "settings-providers-add",
-                title: t("provider.list.add"),
+                title: t("settings.providers.entryTitle"),
                 description: t("settings.providers.description"),
                 keywords: "provider custom openai compatible base url api key models import aistar",
             },
@@ -180,7 +189,7 @@ module.exports = plugin.defineWindow((ctx) => {
 
     ctx.AddCommand({
         id: "providers",
-        title: t("settings.providers.title"),
+        title: t("settings.providers.commandTitle"),
         run: () => Layout.OpenSettings("winopencodemod-provider"),
     });
 

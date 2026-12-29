@@ -150,7 +150,7 @@ export const ProviderRpc = {
     remove: { input: { type: "object", properties: { id: { type: "string" } }, required: ["id"] }, output: emptySchema },
     saveOverride: { input: overrideSchema, output: emptySchema },
     removeOverride: { input: { type: "object", properties: { id: { type: "string" } }, required: ["id"] }, output: emptySchema },
-    importProviders: { input: { type: "object", properties: { paths: { type: "array", items: { type: "string" } } }, required: ["paths"] }, output: importResultSchema },
+    importProviders: { input: { type: "object", properties: { paths: { type: "array", items: { type: "string" } }, path: { type: "string" } } }, output: importResultSchema },
     aiStarActivate: { input: { type: "object", properties: { accessCode: { type: "string" } }, required: ["accessCode"] }, output: aiStarActivateResponseSchema },
     aiStarFetchModels: { input: { type: "object", properties: { apiKey: { type: "string" } }, required: ["apiKey"] }, output: { type: "object", properties: { models: { type: "array", items: aiStarModelSchema } }, required: ["models"] } },
     aiStarFetchBootstrapModels: { input: emptySchema, output: { type: "object", properties: { models: { type: "array", items: aiStarModelSchema } }, required: ["models"] } },

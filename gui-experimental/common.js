@@ -88,11 +88,11 @@ function footer(cancelText, submitText, onCancel, onSubmit, busy) {
 }
 
 function dialogBody(content, header, foot) {
-    return ui.col({ w: "full", gap: 16 }, [
-        ui.dialogHeader(header),
-        ui.col({ key: "dialog-body", w: "full", px: 16, gap: 16 }, content),
-        ui.box({ w: "full", h: 1, opacity: 0.5, fill: "border-strong" }),
-        ui.row({ w: "full", pad: 16 }, [foot]),
+    return ui.col({ key: "dialog-root", w: "full", h: "full", gap: 0, shrink: true, minH: 0 }, [
+        ui.col({ key: "dialog-header", w: "full", shrink: false }, [ui.dialogHeader(header)]),
+        ui.col({ key: "dialog-body", w: "full", px: 16, gap: 16, shrink: true, minH: 0, scrollY: true }, content),
+        ui.box({ key: "dialog-divider", w: "full", h: 1, opacity: 0.5, fill: "border-strong", shrink: false }),
+        ui.row({ key: "dialog-footer", w: "full", pad: 16, shrink: false }, [foot]),
     ]);
 }
 

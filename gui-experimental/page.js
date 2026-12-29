@@ -76,7 +76,7 @@ function externalRow(provider, s, t, onEdit, onReset) {
 }
 
 function render(v, s) {
-    const { t, state, rev, editors, openForm, openExternalForm, openAISTarActivation, rpc, refresh, toastError } = s;
+    const { t, state, rev, editors, openForm, openExternalForm, openAISTarActivation, rpc, rpcResult, refresh, toastError } = s;
     const busy = (name) => !!state.busy[name];
     const setBusy = (name, value) => {
         state.busy[name] = value;
@@ -110,7 +110,7 @@ function render(v, s) {
                     toastError(res);
                     return;
                 }
-                toastSuccess(t("aistar.fetchModels.success", { count: res.json?.count ?? 0 }));
+                toastSuccess(t("aistar.fetchModels.success", { count: rpcResult(res)?.count ?? 0 }));
                 refresh();
             } catch (err) {
                 toastError(err);
@@ -125,7 +125,7 @@ function render(v, s) {
                     toastError(res);
                     return;
                 }
-                const result = res.json ?? {};
+                const result = rpcResult(res) ?? {};
                 toastSuccess(
                     t("aistar.writeToConfig.success"),
                     t(result.replaced ? "aistar.writeToConfig.success.replaced" : "aistar.writeToConfig.success.created", {
@@ -145,7 +145,7 @@ function render(v, s) {
                     toastError(res);
                     return;
                 }
-                const result = res.json ?? {};
+                const result = rpcResult(res) ?? {};
                 toastSuccess(
                     t("aistar.removeModels.success"),
                     t(result.removed ? "aistar.removeModels.success.removed" : "aistar.removeModels.success.none", {
@@ -208,19 +208,60 @@ function render(v, s) {
             }
         });
 
-    // `System.OpenExternal` is the browser launch in contract 1.23.
-    // A link row is used here because `ui.text` supports `onLink`, not `ui.button`.
+    // `ui.markdown` `onLink` is the only link-click handler wired in desktop 2.6.7
+    // (`markdown.rs:262-278`); `ui.rich` `onLink` has no host handler.
+    // `Links.Open` routes a web URL into the app's browser pane
+    // (`ui_bindings.rs:415-435` → `dispatch.rs:347-354` → `links.rs:69`),
+    // whereas `System.OpenExternal` is suppressed by CEF's popup blocker here.
     const docsRow = ui.row({ gap: 4, align: "center", wrap: true }, [
         ui.text(t("provider.custom.description.prefix"), DESC_TEXT),
-        ui.text(t("provider.custom.description.link"), {
+        ui.markdown({
             key: "provider-docs-link",
-            ...LINK_TEXT,
-            onLink: () => s.System.OpenExternal("https://opencode.ai/docs/providers/#custom-provider"),
+            source: `[${t("provider.custom.description.link")}](https://opencode.ai/docs/providers/#custom)`,
+            size: "small",
+            selectable: false,
+            onLink: (ev) => s.Links.Open({ href: ev?.href || "https://opencode.ai/docs/providers/#custom" }),
         }),
         ui.text(t("provider.custom.description.suffix"), DESC_TEXT),
     ]);
 
     // Full bulk import through the native file picker (Workspace.PickFileAsync).
+    // Desktop 2.6.7 may resolve PickFileAsync to null when Settings renders in a
+    // non-window half; fall back to a native Dialog.PromptAsync path entry.
+    const importFromPaths = async (paths) => {
+        const body = { paths };
+        if (typeof paths[0] === "string") body.path = paths[0];
+        const res = await rpc("importProviders", body);
+        if (!res || !res.ok) {
+            toastError(res);
+            return;
+        }
+        const result = rpcResult(res) ?? {};
+        if (result.errors?.length) {
+            toastError(result.errors.join("; "));
+            return;
+        }
+        const count = (result.added?.length ?? 0) + (result.updated?.length ?? 0) + (result.overridden?.length ?? 0);
+        if (count === 0) {
+            s.Toast.Info(t("provider.import.empty.title"), t("provider.import.empty.description"));
+            return;
+        }
+        const parts = [
+            t("provider.import.success.description", {
+                added: result.added?.join(", ") || "—",
+                updated: result.updated?.join(", ") || "—",
+                overridden: result.overridden?.join(", ") || "—",
+            }),
+        ];
+        if (result.skipped?.length) parts.push(t("provider.import.skipped", { count: result.skipped.length }));
+        if (result.errors?.length) parts.push(t("provider.import.failedFiles", { count: result.errors.length }));
+        toastSuccess(t("provider.import.success.title", { count }), parts.join(" "));
+        refresh();
+    };
+
+    // Full bulk import: the native file picker first, falling back to a native
+    // path prompt when Desktop suppresses offscreen Win32 file dialogs (2.6.7
+    // converts that failure into a silent null). Both paths enter importFromPath.
     const importFromFile = () =>
         run("import", async () => {
             let paths;
@@ -230,34 +271,22 @@ function render(v, s) {
                     multiple: true,
                     extensions: ["json", "jsonc", "txt", "md"],
                 });
+                if (!paths || paths.length === 0) {
+                    const path = await s.Dialog.PromptAsync({
+                        title: t("provider.import.promptTitle"),
+                        body: t("provider.import.promptBody"),
+                        placeholder: t("provider.import.promptPlaceholder"),
+                        confirmLabel: t("provider.import.button"),
+                    });
+                    if (!path || !path.trim()) return;
+                    paths = [path.trim()];
+                }
             } catch (err) {
                 toastError(err);
                 return;
             }
-            if (!paths || paths.length === 0) return;
             try {
-                const res = await rpc("importProviders", { paths });
-                if (!res || !res.ok) {
-                    toastError(res);
-                    return;
-                }
-                const result = res.json ?? {};
-                const count = (result.added?.length ?? 0) + (result.updated?.length ?? 0) + (result.overridden?.length ?? 0);
-                if (count === 0) {
-                    s.Toast.Info(t("provider.import.empty.title"), t("provider.import.empty.description"));
-                    return;
-                }
-                const parts = [
-                    t("provider.import.success.description", {
-                        added: result.added?.join(", ") || "—",
-                        updated: result.updated?.join(", ") || "—",
-                        overridden: result.overridden?.join(", ") || "—",
-                    }),
-                ];
-                if (result.skipped?.length) parts.push(t("provider.import.skipped", { count: result.skipped.length }));
-                if (result.errors?.length) parts.push(t("provider.import.failedFiles", { count: result.errors.length }));
-                toastSuccess(t("provider.import.success.title", { count }), parts.join(" "));
-                refresh();
+                await importFromPaths(paths);
             } catch (err) {
                 toastError(err);
             }

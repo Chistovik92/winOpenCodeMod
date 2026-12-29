@@ -14,11 +14,11 @@ function nextRow(state) {
 }
 
 function blankModel(state) {
-    return { row: nextRow(state), idEditor: null, nameEditor: null, err: {} };
+    return { row: nextRow(state), id: "", name: "", idEditor: null, nameEditor: null, err: {} };
 }
 
 function blankHeader(state) {
-    return { row: nextRow(state), keyEditor: null, valueEditor: null, err: {} };
+    return { row: nextRow(state), key: "", value: "", keyEditor: null, valueEditor: null, err: {} };
 }
 
 function createProviderForm(editing, taken, s) {
@@ -95,22 +95,28 @@ function validateProvider(form, s) {
           : undefined;
 
     const seenModels = new Set();
-    const modelErrs = form.models.map((model) => {
-        const id = model.id.trim();
-        const eid = !id
-            ? t("provider.custom.error.required")
-            : seenModels.has(id)
-              ? t("provider.custom.error.duplicate")
-              : (seenModels.add(id), undefined);
-        const ename = !model.name.trim() ? t("provider.custom.error.required") : undefined;
+    const modelEntries = form.models
+        .map((model) => ({
+            id: (model.idEditor ? model.idEditor.Text() : (model.id ?? "")).trim(),
+            name: (model.nameEditor ? model.nameEditor.Text() : (model.name ?? "")).trim(),
+        }))
+        .filter((model) => model.id || model.name);
+    const modelErrs = modelEntries.map((model) => {
+        const eid = seenModels.has(model.id)
+            ? t("provider.custom.error.duplicate")
+            : !model.id
+              ? t("provider.custom.error.required")
+              : undefined;
+        const ename = !model.name ? t("provider.custom.error.required") : undefined;
+        if (model.id) seenModels.add(model.id);
         return { id: eid, name: ename };
     });
     const modelsValid = modelErrs.every((e) => !e.id && !e.name);
 
     const seenHeaders = new Set();
     const headerErrs = form.headers.map((header) => {
-        const key = header.key.trim();
-        const value = header.value.trim();
+        const key = (header.keyEditor ? header.keyEditor.Text() : (header.key ?? "")).trim();
+        const value = (header.valueEditor ? header.valueEditor.Text() : (header.value ?? "")).trim();
         if (!key && !value) return {};
         const ekey = !key
             ? t("provider.custom.error.required")
@@ -136,10 +142,13 @@ function validateProvider(form, s) {
         ...(apiKey ? { apiKey } : {}),
         headers: Object.fromEntries(
             form.headers
-                .map((h) => [h.key.trim(), h.value.trim()])
+                .map((h) => [
+                    (h.keyEditor ? h.keyEditor.Text() : (h.key ?? "")).trim(),
+                    (h.valueEditor ? h.valueEditor.Text() : (h.value ?? "")).trim(),
+                ])
                 .filter(([k, v]) => k && v),
         ),
-        models: form.models.map((m) => ({ id: m.id.trim(), name: m.name.trim() })),
+        models: modelEntries,
     };
 }
 
@@ -186,7 +195,6 @@ function renderProviderForm(v, s) {
                     dir: "ltr",
                     placeholder: t("provider.custom.models.id.placeholder"),
                     invalid: !!model.err.id,
-                    ...(model.idEditor ? {} : {}),
                 }),
                 model.err.id ? ui.text(model.err.id, ERROR_TEXT) : null,
             ]),
@@ -263,9 +271,12 @@ function renderProviderForm(v, s) {
     const content = [
         ui.row({ w: "full", gap: 4, align: "center", wrap: true }, [
             ui.text(t("provider.custom.description.prefix"), DESC_TEXT),
-            ui.text(t("provider.custom.description.link"), {
-                ...LINK_TEXT,
-                onLink: () => s.System.OpenExternal("https://opencode.ai/docs/providers/#custom-provider"),
+            ui.markdown({
+                key: "provider-docs-link-dialog",
+                source: `[${t("provider.custom.description.link")}](https://opencode.ai/docs/providers/#custom)`,
+                size: "small",
+                selectable: false,
+                onLink: (ev) => s.Links.Open({ href: ev?.href || "https://opencode.ai/docs/providers/#custom" }),
             }),
             ui.text(t("provider.custom.description.suffix"), DESC_TEXT),
         ]),
@@ -351,8 +362,8 @@ function validateExternal(form, s) {
     const urlError = baseURL && !/^https?:\/\//.test(baseURL) ? t("provider.custom.error.baseURL.format") : undefined;
     const seenHeaders = new Set();
     const headerErrs = form.headers.map((header) => {
-        const key = header.key.trim();
-        const value = header.value.trim();
+        const key = (header.keyEditor ? header.keyEditor.Text() : (header.key ?? "")).trim();
+        const value = (header.valueEditor ? header.valueEditor.Text() : (header.value ?? "")).trim();
         if (!key && !value) return {};
         const ekey = !key
             ? t("provider.custom.error.required")
@@ -374,7 +385,12 @@ function validateExternal(form, s) {
         ...(baseURL ? { baseURL } : {}),
         ...(s.editors.apiKey.Text().trim() ? { apiKey: s.editors.apiKey.Text().trim() } : {}),
         headers: Object.fromEntries(
-            form.headers.map((h) => [h.key.trim(), h.value.trim()]).filter(([k, v]) => k && v),
+            form.headers
+                .map((h) => [
+                    (h.keyEditor ? h.keyEditor.Text() : (h.key ?? "")).trim(),
+                    (h.valueEditor ? h.valueEditor.Text() : (h.value ?? "")).trim(),
+                ])
+                .filter(([k, v]) => k && v),
         ),
     };
 }

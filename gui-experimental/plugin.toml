@@ -10,6 +10,6 @@ capabilities = ["server-rpc"]
 [[settings_search]]
 id = "settings-providers-add"
 page = "winopencodemod-provider"
-title = "Providers"
+title = "winOpenCodeMod Providers"
 description = "Add, edit, import and delete custom OpenAI-compatible providers"
 keywords = "provider custom openai compatible base url api key models import aistar"

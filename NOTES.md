@@ -1,6 +1,6 @@
 # Память проекта: совместимость с OpenCode 2.6.7 и запуск GUI
 
-Все даты: 28.12.2026. Требование общения на русском языке сохраняется (`AGENTS.md`, `README.md`).
+Все даты: 28–29.12.2026. Требование общения на русском языке сохраняется (`AGENTS.md`, `README.md`).
 Полный журнал расследования, проверенных фактов и опровергнутых гипотез — в `INVESTIGATION.md`.
 
 ## 1. Итог: GUI работает нативно в OpenCode Desktop 2.6.7
@@ -9,7 +9,7 @@
   `gui-experimental/plugin.toml`, `init.js`, `page.js`, `dialogs.js`, `common.js`,
   `locales/{en,ru}.json`. Удалены `src/gui.tsx`, `src/gui/*.tsx`, `vite.config.ts`.
 - `package.json`: версия `2.6.7`, зависимость `@opencode/plugin ^2.6.7`, добавлен
-  `scripts/check-gui.mjs` (24 проверки) и `exports["./gui-experimental"]: "./gui-experimental/plugin.toml"`.
+  `scripts/check-gui.mjs` (28 проверок) и `exports["./gui-experimental"]: "./gui-experimental/plugin.toml"`.
   Без `exports` хост отдавал `404 No active plugin with a ./gui-experimental manifest: winopencodemod`.
 - `gui-experimental/plugin.toml`: `version = "0.4.3"` (в `v0.4.2` было `0.4.2`), `contract = "1.23"`,
   `capabilities = ["server-rpc"]`. Ограничение `os = ["windows"]` убрано: `boot.rs:187` проверяет
@@ -22,18 +22,26 @@
 
 ## 2. Проверки
 
-- `npm.cmd run build` (`GUI CHECK OK: 24 checks passed`)
+- `npm.cmd run build` (`GUI CHECK OK: 28 checks passed`)
 - `npm.cmd run typecheck`
 - `npm.cmd run test:schema`
 - `npm.cmd run smoke` (`SMOKE OK: 42 checks passed against @opencode/plugin 2.6.7`)
 - Нативная вкладка `http://127.0.0.1:28894/?settings=` (прокси `28895` остановлен):
-  страница **Settings → Провайдеры** полностью отрисовывается: кнопки «Добавить провайдер»,
-  «Импорт из файла», «Активировать», «Получить модели», «Записать в opencode.jsonc»,
-  «Убрать жёсткий список моделей», разделы «AI Star», «Пользовательские провайдеры»,
-  «Установленные провайдеры».
+  страница **Провайдеры winOpenCodeMod** / **winOpenCodeMod Providers** полностью отрисовывается:
+  кнопки «Добавить провайдер», «Импорт из файла», «Активировать», «Получить модели»,
+  «Записать в opencode.jsonc», «Убрать жёсткий список моделей», списки
+  «Пользовательские/Установленные провайдеры» с «Редактировать»/«Удалить»/«Сбросить».
 - Открываются диалоги «Пользовательский провайдер» и «Активация AI Star».
-- RPC `aiStarUpdateModels` → `200 {"output":{"count":61}}`; кнопка «Получить модели» показывает
-  уведомление о результате без ошибок рендера.
+- RPC `aiStarUpdateModels` → `200 {"output":{"count":61}}`; `Server.RpcAsync` отдаёт
+  `{output: ...}`, поэтому в GUI добавлен `rpcResult(res)` для чтения результата.
+- Нативно подтверждены добавление, редактирование, удаление и импорт провайдеров
+  (`Dialog.PromptAsync` как fallback для `Workspace.PickFileAsync`), а также открытие ссылки
+  «документацию по провайдерам» (`ui.markdown` + `onLink` → `Links.Open`,
+  `https://opencode.ai/docs/providers/#custom`) во встроенной браузерной панели.
+- Добавленные провайдеры видны во встроенной вкладке «Провайдеры» → «Подключённые провайдеры»;
+  управление внутри хост-страницы ограничено contract `1.23` (`INVESTIGATION.md`, раздел 8).
+- Тестовые провайдеры `demo1`/`impfix1` удалены; `aistar` не затронут
+  (`baseURL=https://ai.starimg.ru/v1`, `modelCount=61`, `overridden=True`).
 - Консоль вкладки чиста, в `desktop*.err` нет `sidecar GUI plugin sync failed` и ошибок VM.
 
 ## 3. Локальная установка и нативный запуск
@@ -74,8 +82,8 @@ RPC: `POST /api/rpc/winopencodemod/<method>`; `{"input":{}}` допустим, �
   Ответ `200` без `files` на `&include=files&revision=<производный>` — штатный conditional-ответ
   (`core/src/plugin.ts:69`), не баг.
 - Content hash папки `gui-experimental` (`rel + "\0" + bytes + "\0"`, отсортировано по rel)
-  для версии `0.4.3`: `e316a2af86101add5da38bb6ad29c7e9d02ae1f956e14253c76bfe8bf6ac4ad1`;
-  совпадает с `plugin_trust`.
+  для текущего состояния: `d44cc5d9bbabd81a6066480a449ed54a855bb06a31074b10f45ec8bb1fc59c39`;
+  совпадает с `plugin_trust` и с бандлом `/api/plugin/gui?id=winopencodemod&include=files`.
 
 ### Диагностический прокси (НЕ часть релиза)
 
@@ -85,24 +93,26 @@ RPC: `POST /api/rpc/winopencodemod/<method>`; `{"input":{}}` допустим, �
 `is_local_sidecar=false` (другой `ServerKey`), поэтому нативный путь через прокси не проверялся.
 Текущее состояние: `28895`/`28896` остановлены, слушается только `28894`.
 
-## 4. База для 0.4.4 (отложено до следующей сессии, релиз не публиковать)
+## 4. Итог работ (версия не поднята, релиз `0.4.4` не публиковался)
 
-- По указанию пользователя всё зафиксировано в git на базе `v0.4.3` (`abe471d`), версия не поднята.
-- **Два пункта «Провайдеры» в настройках.** Скриншот «не работает» показывает встроенную страницу
-  с описанием «Настройки провайдеров будут доступны здесь.» (`settings.providers.description`,
-  `opencode-i18n/locales/official/ru.json:1300`), а не страницу плагина. Плагин регистрирует
-  отдельную `Page::Plugin("winopencodemod-provider")` с тем же заголовком
-  (`gui-experimental/init.js:141-155`); хост (`features/settings/src/shell.rs:69-88`) не заменяет
-  встроенную `Page::Providers`. Контракт `1.23` разрешает `page: "general" | "servers"`, но не
-  `"providers"` (`contract.json:162-165,2252-2262`). Варианты для 0.4.4: уникальный заголовок
-  страницы/команды (например, «Провайдеры winOpenCodeMod») + явная инструкция в README и проверка
-  в реальном окне Settings.
-- **«Импорт из файла» нативно не открывает диалог** (`gui-experimental/page.js:224-264`,
-  `Workspace.PickFileAsync`). При клике на `@e120` нет ни ошибок в консоли, ни `CabinetWClass`,
-  `browser.dialog({action:"get"})` → `dialog:null`; через прокси `28895` диалог открывался.
-  Цепочка хоста: `fs_net_adapter.rs:311` → `services/mod.rs:713` → `workspace.rs:640`
-  (`is_window = self.vmx.half.kind == Kind::Window`) → `cx.rs:234` → `requests.rs:67` →
-  `dispatch.rs:449 tx.open_files`. Требуется либо устранить причину, либо дать запасной путь
-  ввода пути/содержимого. Полный разбор — `INVESTIGATION.md`, раздел 7.
+- По указанию пользователя `plugin.toml` остаётся на `version = "0.4.3"`, тег/release `0.4.4`
+  не создавались; накопленные правки коммитятся и пушатся в `main`.
+- **Уникальный заголовок страницы.** Вместо дублирующего «Провайдеры» страница плагина называется
+  «Провайдеры winOpenCodeMod» / «winOpenCodeMod Providers» (`gui-experimental/locales/{ru,en}.json`,
+  `plugin.toml`), добавлены отдельные `entryTitle`/`commandTitle`. Встроенная `Page::Providers`
+  не перехватывается: `HostSettingsPage` = `general`/`servers` (`contract.json:162-165`),
+  `providers_page_frame` (`view.rs:249`) не вызывает `plugin_sections_for_page`.
+  Управление (список/изменение/удаление) доступно на странице плагина, а добавленные провайдеры
+  видны в «Подключённых провайдерах» встроенной вкладки. Подробности — `INVESTIGATION.md`, раздел 8.
+- **«Импорт из файла» работает нативно.** При `null` от `Workspace.PickFileAsync` используется
+  запасной нативный `Dialog.PromptAsync` (ввод полного пути); `importProviders` принимает
+  `paths` или `path` (`src/index.ts`, `src/rpc.ts`). Нативно импортирован `providers-import-fix.json`.
+- **Ссылка на документацию работает нативно.** `ui.markdown` + `onLink` → `Links.Open({href})`
+  открывает `https://opencode.ai/docs/providers/#custom` во встроенной браузерной панели
+  при физическом клике (агентский `Input.*` сбрасывает `popup_credit`).
+- **Исправления валидации и RPC:** `rpcResult(res)` в `init.js` читает `res.json.output`;
+  `validateProvider`/`validateExternal` читают `model.id`/`header.key` из `Editor`,
+  `blankModel`/`blankHeader` инициализируют строки (устранён `undefined.trim()`).
+- **Сброс `aistar` отменён пользователем** — `aistar` не трогать.
 - Диагностические артефакты (вне репозитория): `C:\Users\Chist\AppData\Local\Temp\opencode\`
   (`gui-proxy-28895-v2.js`, `desktop-restart.err`, `click_native.ps1`, `oc267\v267.zip`).

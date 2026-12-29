@@ -299,7 +299,8 @@ export default Plugin.define({
         return {}
       },
       async importProviders(input) {
-        const { paths } = input as { paths: string[] }
+        const raw = input as { paths?: string[]; path?: string }
+        const paths = Array.isArray(raw?.paths) ? raw.paths : raw?.path ? [raw.path] : []
         // Refresh the external-provider snapshot so id classification is current.
         await registerOverrides()
 

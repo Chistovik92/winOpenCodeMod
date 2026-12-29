@@ -4,9 +4,13 @@
 Цель: GUI плагина `winOpenCodeMod` работает в OpenCode Desktop `2.6.7` нативно, **без диагностического прокси `28895`**.
 
 Итог: **достигнуто**. Нативная вкладка `http://127.0.0.1:28894/?settings=` (прокси остановлен,
-слушается только `28894`) показывает страницу **Settings → Провайдеры** плагина, открываются диалоги
+слушается только `28894`) показывает страницу **Провайдеры winOpenCodeMod**, открываются диалоги
 «Пользовательский провайдер» и «Активация AI Star», RPC-вызовы работают, `plugin_trust` обновляется
-нативным сидкаром при каждом изменении файлов GUI.
+нативным сидкаром при каждом изменении файлов GUI. Нативно подтверждены добавление, редактирование,
+удаление и импорт провайдеров, а также открытие ссылки «документацию по провайдерам» во встроенной
+браузерной панели. Добавленные провайдеры видны во встроенной вкладке «Провайдеры»
+(«Подключённые провайдеры»), но управление внутри хост-страницы ограничено contract `1.23`
+(раздел 8).
 
 ---
 
@@ -111,8 +115,8 @@
 - Возвращено `rev,` рядом с `t,` в `services` (`init.js`, 5993 байта).
 - `scripts/check-gui.mjs`: добавлена инстанциация `init.js` в `node:vm` + проверка ключей `services`,
   требуемых `page.js`/`dialogs.js` (после моков `editor.Changed.Connect`, `I18n.T`).
-  Итог: `GUI CHECK OK: 24 checks passed`.
-- Все проверки зелёные: `npm.cmd run build` (24 checks), `npm.cmd run typecheck`,
+  Итог: `GUI CHECK OK: 28 checks passed`.
+- Все проверки зелёные: `npm.cmd run build` (28 checks), `npm.cmd run typecheck`,
   `npm.cmd run test:schema` (`Decode Provider.Info OK`, `Decode Model.Info OK`),
   `npm.cmd run smoke` (`SMOKE OK: 42 checks passed against @opencode/plugin 2.6.7`).
 
@@ -137,13 +141,16 @@
 - Content hash папки `gui-experimental` (рекурсивно, `rel + "\0" + bytes + "\0"`, отсортировано по rel):
   - `29afd51b76f6959d23bf4cb0c17ba9103ddf711fa2f7b8f4cb0bc87c3be8bc2b` (до возврата `rev`),
   - `fcbeba0fdd69281e58a5aa1cd88ab5b3a7a23f979276b30f182c49397560518c` (после возврата `rev`),
-  - `e316a2af86101add5da38bb6ad29c7e9d02ae1f956e14253c76bfe8bf6ac4ad1` (текущий, `0.4.3`).
+  - `e316a2af86101add5da38bb6ad29c7e9d02ae1f956e14253c76bfe8bf6ac4ad1` (после `0.4.3`),
+  - `d44cc5d9bbabd81a6066480a449ed54a855bb06a31074b10f45ec8bb1fc59c39` (текущий, с уникальным
+    заголовком, нативной ссылкой документации, `rpcResult` и fallback «Импорт из файла»).
 - Нативный adopt подтверждён в логе `desktop-restart.err`:
   `plugins: record saving/saved: winopencodemod enabled=true trusted=fcbeba0fdd69`, затем
   `plugins: record saving/saved: winopencodemod enabled=true trusted=e316a2af8610`;
-  `plugin_trust` в живой БД обновлён до `e316a2af...` (`1798470906694`) **без прокси**.
-  Появляется диалог «Включить плагин «winOpenCodeMod»?» (Package, `server-rpc`), после «Включить»
-  страница и диалоги становятся доступны; при смене hash диалог повторяется — это штатный механизм доверия.
+  финально `plugin_trust` в живой БД обновлён до `d44cc5d9bbabd81a6066480a449ed54a855bb06a31074b10f45ec8bb1fc59c39`
+  **без прокси**. Появляется диалог «Включить плагин «winOpenCodeMod»?» (Package, `server-rpc`),
+  после «Включить» страница и диалоги становятся доступны; при смене hash диалог повторяется —
+  это штатный механизм доверия.
 
 ---
 
@@ -155,8 +162,10 @@ RPC `aiStarUpdateModels` → `{"output":{"count":61}}`, «Импорт из фа
 Прокси менял **и** протокол (`include=files`, снимал `revision`, подставлял константу
 `5e37d996...`, `x-opencode-build-mismatch: 0`), **и** `is_local_sidecar=false` (отдельный `ServerKey`),
 поэтому нативный путь через прокси не проверялся. **Прокси не является обязательным** (гипотеза #15 опровергнута).
-Единственное наблюдаемое отличие прокси от нативного пути — «Импорт из файла» (`Workspace.PickFileAsync`):
-через прокси диалог открывался, нативно — нет (подробности в разделе 7).
+Единственное наблюдаемое отличие прокси от нативного пути — «Импорт из файла»
+(`Workspace.PickFileAsync`): через прокси диалог открывался, нативно `PickFileAsync`
+иногда разрешался в `null`, поэтому добавлен запасной нативный `Dialog.PromptAsync`
+(раздел 7).
 
 ### Почему контрибуции не появляются в `/api/plugin` и `plugins.contributions`
 
@@ -194,14 +203,28 @@ RPC `aiStarUpdateModels` → `{"output":{"count":61}}`, «Импорт из фа
 
 ### Финальная нативная проверка (без прокси, вкладка `28894`)
 
-- `Settings → Провайдеры` → в меню два пункта «Провайдеры»; нужный (плагиновский) открывает страницу
-  с «Добавить провайдер», «Импорт из файла», «Активировать», «Получить модели»,
-  «Записать в opencode.jsonc», «Убрать жёсткий список моделей», разделами «AI Star»,
-  «Пользовательские провайдеры», «Установленные провайдеры».
+- **Settings → Провайдеры winOpenCodeMod** (уникальный заголовок: «Провайдеры winOpenCodeMod» /
+  «winOpenCodeMod Providers», отдельные `entryTitle`/`commandTitle`); кнопки «Добавить провайдер»,
+  «Импорт из файла», «Активировать», «Получить модели», «Записать в opencode.jsonc»,
+  «Убрать жёсткий список моделей», разделы «AI Star», «Пользовательские провайдеры»,
+  «Установленные провайдеры» с «Редактировать»/«Удалить»/«Сбросить».
 - Диалог «Пользовательский провайдер» открывается; поля ID/имя/Base URL/API ключ/модели/заголовки на месте.
+  Пустые `model.id`/`header.key` больше не вызывают `undefined.trim()`: `validateProvider` и
+  `validateExternal` читают значения из `Editor`, а `blankModel`/`blankHeader` инициализируют строки.
 - Диалог «Активация AI Star» открывается; поле «Код доступа», кнопки «Отмена»/«Активировать».
 - Кнопка «Получить модели» вызывает RPC и показывает уведомление «Получено 0 моделей из AI Star»
-  (при absence AI Star в конфиге); напрямую `aiStarUpdateModels` → `200 {"output":{"count":61}}`.
+  (при отсутствии AI Star в конфиге); напрямую `aiStarUpdateModels` → `200 {"output":{"count":61}}`.
+- `Server.RpcAsync` возвращает `res.json = { output: <результат RPC> }`; введён `rpcResult(res)` в
+  `init.js`, поэтому списки, статусы и счётчики читают `output`, а не весь конверт.
+- Нативно подтверждены добавление (`Demo One`), редактирование (`Native Edit Fixed`), удаление
+  (хост-диалог `[role="dialog"] aria-label="Удалить Native Edit Fixed?"`), «Импорт из файла»
+  через `Dialog.PromptAsync` (`providers-import-fix.json` → `impfix1`, `/api/provider` с
+  `activation:"enabled"`). Синтетические `demo1`/`impfix1` удалены; `aistar` не затронут
+  (`baseURL=https://ai.starimg.ru/v1`, `modelCount=61`, `overridden=True`).
+- Ссылка «документацию по провайдерам» (в обеих формах: на странице и в диалоге) переведена на
+  `ui.markdown` + `onLink` → `s.Links.Open({ href: ... })`; физическим кликом нативно открыт
+  `https://opencode.ai/docs/providers/#custom` во встроенной браузерной панели. Якорь `#custom`
+  соответствует заголовку `## Custom`; `#custom-provider` не существует.
 - Консоль вкладки чиста, ошибок VM/плагинов нет.
 
 ---
@@ -215,10 +238,10 @@ RPC `aiStarUpdateModels` → `{"output":{"count":61}}`, «Импорт из фа
 | 3 | `os = ["windows"]` ограничивает платформу | ПОДТВЕРЖДЕНА (исправлено) | `boot.rs:187`: `m.os.is_empty() \|\| m.os.contains(&here)`; удалено из `plugin.toml` |
 | 4 | Desktop `--server` / `OPENCODE_SERVER_URL` даст нативный sidecar | ОПРОВЕРГНУТА | слот локального сидкара активен: `has_local_server_slot() = true`, `managed() = true`; прошлые `false` — перепутанные знаки |
 | 5 | `include_files = !resolved.is_local_sidecar \|\| wasm32` | ПОДТВЕРЖДЕНА | `sidecar.rs:514`, `client/plugins.rs:190-196` |
-| 6 | `record_key` = bare `winopencodemod` при `include_files=false` | ПОДТВЕРЖДЕНА | `fetch.rs:576-606`, `sources/memory.rs:18-23`; `plugin_trust` хранит актуальный `e316a2af...` |
+| 6 | `record_key` = bare `winopencodemod` при `include_files=false` | ПОДТВЕРЖДЕНА | `fetch.rs:576-606`, `sources/memory.rs:18-23`; `plugin_trust` хранит актуальный `d44cc5d9...` |
 | 7 | `revision_with_files = sha256([base_revision, files])` | ПОДТВЕРЖДЕНА | `core/src/plugin.ts:68`, 3/3 итераций; `base.revision` меняется при правке файлов |
 | 8 | `200` без `files` при совпадающем `revision` — баг upstream | ОПРОВЕРГНУТА | ожидаемое поведение `core/src/plugin.ts:69`; `known_rev` только из кеша (`fetch.rs:431`) |
-| 9 | Хеш диска совпадает с бандлом и `plugin_trust` | ПОДТВЕРЖДЕНА | 7 файлов побайтово равны; `e316a2af...` везде |
+| 9 | Хеш диска совпадает с бандлом и `plugin_trust` | ПОДТВЕРЖДЕНА | 7 файлов побайтово равны (с учётом CRLF); `d44cc5d9...` везде |
 | 10 | Изолированный `--plugin-index --plugin-dir ... --snap` валиден; реальный профиль — только 18 built-in | ПОДТВЕРЖДЕНА | `plugin-index2.err:66-67,84` vs `plugin-index-real.err` |
 | 11 | `plugins.contributions` version 4, 18 built-in; `plugin` пуста; `sidecar_url=[28894,4096]` | ПОДТВЕРЖДЕНА | снимок живой БД с `-wal`/`-shm` |
 | 12 | `{"input":{}}` обязателен для RPC | ОПРОВЕРГНУТА | `rpc.ts:7,14-18`: `input: optional(Schema.Unknown)`; `{}` работает так же |
@@ -230,21 +253,40 @@ RPC `aiStarUpdateModels` → `{"output":{"count":61}}`, «Импорт из фа
 | 18 | `plugin.updated` инициирует resync | ПОДТВЕРЖДЕНА (код) | `session/events/react.rs:488-498` → `request_resync` → `ResyncQueued` (`sidecar_gui.rs:528-532`) |
 | 19 | Quiescence обрывает `PollSidecar` | ОПРОВЕРГНУТА | `lifecycle.rs:393`: не-короткое `\|`; `SidecarHasPendingWork` снимает квиесценцию при pending work; гейт — `window_ready_for_packages()` |
 | 20 | Принятый `Tier::Package` сразу виден в `/api/plugin` и `plugins.contributions` | ОПРОВЕРГНУТА | `commit_adopted` создаёт `Life::Discovered` без dormant-записи; контрибуции листятся только после `Started` → `DormantNoteStarted`; вкладка Extensions читает серверный `/api/plugin`, а не `app.plugins.list` |
+| 21 | `Page::Providers` можно перехватить через `AddSettingsPage` в contract `1.23` | ОПРОВЕРГНУТА | `HostSettingsPage` = `general`/`servers` (`contract.json:162-165`); `surfaces.rs:490` `page_specs` фильтрует по `spec.page`; `providers_page_frame` (`view.rs:249`) не вызывает `plugin_sections_for_page` |
+| 22 | `is_window == false` или `require_active_server` блокируют `Workspace.PickFileAsync` | ОПРОВЕРГНУТА | `check_server_scope` проходит при `origin=None`; `is_window` не объясняет закрытие диалога; нативный `PickFileAsync` возвращал `null` при подавленном системном диалоге, а не из-за этих флагов |
+| 23 | «Потеря вложенных `input` в `Data::from_val`» ломает форму | ОПРОВЕРГНУТА | проблема была в `undefined.trim()` на пустых `model.id`/`header.key`; исправлено чтением из `Editor` в `validateProvider`/`validateExternal` и инициализацией строк в `blankModel`/`blankHeader` |
+| 24 | DOM-кнопки оверлея не доставляют `onPress`; диалог доверия перехватывает клики | ОПРОВЕРГНУТА | `[data-rune-a11y]` имеет `pointer-events:none`; клики адресовать нативному Rune-слою; после принятия доверия все кнопки работают |
+| 25 | `onPress` «Отправить» не срабатывает / `ConfirmAsync` не открывается | ОПРОВЕРГНУТА | нативные кнопки и хост-диалог удаления работают (`[role="dialog"] aria-label="Удалить Native Edit Fixed?"`) |
+| 26 | `ui.rich onLink` срабатывает нативно | ОПРОВЕРГНУТА | хост-обработчик есть только у `ui.markdown` (`markdown.rs:262-278`); `ui.rich` `onLink` игнорируется |
+| 27 | `System.OpenExternal` vs `Links.Open` различаются при блокировке popup | ПОДТВЕРЖДЕНА | `System.OpenExternal` подавляется CEF popup blocker; `Links.Open` (`ui_bindings.rs:415-435` → `dispatch.rs:347-354` → `links.rs:69`) открывает ссылку во встроенной панели. Важна физическая инъекция `HostMsg::Pointer`/`Key`: агентский `Input.*` сбрасывает `popup_credit` |
+| 28 | Нативная кнопка «Импорт из файла» не работает без прокси | ОПРОВЕРГНУТА (обойдено) | `Workspace.PickFileAsync` может вернуть `null` при подавленном Win32-диалоге; добавлен fallback `Dialog.PromptAsync` с передачей `path`/`paths` в `importProviders` (`src/index.ts`, `src/rpc.ts`) |
+
+### Аудит гипотез по хост-странице «Провайдеры» (дополнительно)
+
+| # | Гипотеза | Статус | Доказательство |
+|---|----------|--------|----------------|
+| A | Список провайдеров во встроенной вкладке берётся из `/api/provider` | ПОДТВЕРЖДЕНА | `collect_provider_lists` (`view.rs:201`), `providers_page_frame` (`view.rs:249`) |
+| B | `Page::Providers` поддерживает секции плагинов (`plugin_sections_for_page`) | ОПРОВЕРГНУТА | `providers_page_frame` не вызывает `plugin_sections_for_page`; `page_specs` (`surfaces.rs:490`) фильтрует по `general`/`servers` |
+| C | Плагин может редактировать/удалять провайдеры через сервисы `Integration`/`Credential` | ОПРОВЕРГНУТА | этих сервисов нет в `contract.json` (`services`); `Secrets` изолирован в `opencode.plugin.<id>` |
+| D | Провайдер, сохранённый плагином, виден в «Подключённых провайдерах» хост-страницы | ПОДТВЕРЖДЕНА | `Demo One` появился после добавления; `source()` (`view.rs:190`) отдаёт бейдж «Другое» при отсутствии `Integration` |
 
 ---
 
 ## 6. Состояние релиза
 
-- Коммит `abe471d`, тег и GitHub release `v0.4.3` запушены; репозиторий чист.
-- Нативная работа без прокси подтверждена на `0.4.3` (диалог доверия принят, страница/диалоги/RPC работают).
-- Следующий патч готовится как `0.4.4`; версия в `plugin.toml` пока не поднималась, релиз не публиковался
-  (по указанию пользователя работа остановлена до следующей сессии).
+- Коммит `abe471d`, тег и GitHub release `v0.4.3` запушены; затем `ee3cd7a` (документация).
+- Нативная работа без прокси подтверждена на `0.4.3` и в последующих правках (диалог доверия принят,
+  страница/диалоги/RPC/импорт/удаление/ссылка работают).
+- `plugin.toml` остаётся на `version = "0.4.3"`; тег/release `0.4.4` **не создавались** по указанию
+  пользователя. Накопленные правки (10 файлов + документация) подлежат коммиту и пушу в `main`
+  без bump версии.
 
 ---
 
-## 7. Разбор скриншота «не работает» (Setting → Провайдеры, база для 0.4.4)
+## 7. Разбор скриншота «не работает» (Setting → Провайдеры, устранено)
 
-Скриншот пользователя показывает встроенную страницу «Провайдеры» с описанием
+Скриншот пользователя показывал встроенную страницу «Провайдеры» с описанием
 **«Настройки провайдеров будут доступны здесь.»** и списком встроенных провайдеров, а не
 страницу плагина.
 
@@ -256,36 +298,41 @@ RPC `aiStarUpdateModels` → `{"output":{"count":61}}`, «Импорт из фа
   (`gui-experimental/locales/ru.json`: «Добавьте совместимый с OpenAI провайдер по базовому URL.»).
   Значит, был открыт **встроенный** пункт «Провайдеры», а не плагиновский.
 - Причина путаницы: `ctx.AddSettingsPage({ id: "winopencodemod-provider", title: t("settings.providers.title"), ... })`
-  (`gui-experimental/init.js:141-155`) регистрирует отдельную
+  (`gui-experimental/init.js`) регистрировал отдельную
   `Page::Plugin("winopencodemod-provider")` с тем же отображаемым именем «Провайдеры».
   Хост (`features/settings/src/shell.rs:69-88`) добавляет все `plugin_pages` отдельным пунктом
   в навигации; встроенная `Page::Providers` не заменяется и не переименовывается.
-  В меню настроек получаются два пункта «Провайдеры»: первый — встроенный (пустая заглушка/каталог),
-  второй — наш.
-- Контракт `1.23` (`contract.json:2252-2262`) поддерживает `page: "general" | "servers"`
-  для встраивания секции во встроенную страницу, но **`"providers"` в `HostSettingsPage` нет**:
-  перехватить/заменить встроенную страницу «Провайдеры» через `AddSettingsPage` нельзя.
-  Поэтому для `0.4.4` нужно либо дать нашей странице уникальный заголовок
-  (например, «Провайдеры winOpenCodeMod» / «Custom providers»), либо акцентировать
-  команду в палитре `Layout.OpenSettings("winopencodemod-provider")` и описание в README,
-  либо оба варианта; проверять реальное окно Settings, а не только `?settings=` вкладку.
-- Дополнительно: на вкладке `http://127.0.0.1:28894/?settings=` наша страница отрисовывалась
-  (кнопки «Добавить провайдер», «Импорт из файла», диалоги, `aiStarUpdateModels` → `61`),
-  что подтверждает работу GUI-плагина именно на `Page::Plugin`, а не на `Page::Providers`.
-- **Открытый дефект нативной кнопки «Импорт из файла»** (`gui-experimental/page.js:224-264`):
-  `Workspace.PickFileAsync(...)` не открывает системный диалог при клике по `@e120` — ни
-  `browser.click`, ни `b.click()`, ни `dispatchEvent(new PointerEvent('click', {isTrusted:false}))`
-  не вызывают `tx.open_files`; `browser.dialog({action:"get"})` → `dialog:null`;
-  `EnumWindows` показывает только `RuneWindow 'OpenCode'`, `Rune Thread Event Target`,
-  «Настройки», Яндекс, `Progman`. В `desktop-restart.err` ошибок нет.
-  Хост-цепочка 2.6.7: `fs_net_adapter.rs:311 pick_file_async` → `check_server_scope`
-  (`services/mod.rs:713-721`, проходит при `origin=None` или совпадении с активным сервером) →
-  `workspace.rs:640 pick_file` (`if !is_window { done.resolve(None); return; }`,
-  `is_window = self.vmx.half.kind == Kind::Window`) → `FsNetRequest::PickFile` →
-  `fs_net_adapter.rs:58 ask` → `cx.rs:234 ask` (`pending_requests.push`) →
-  `requests.rs:67 carry_out_bounded_impl` → `dispatch.rs:449 Request::PickFile` → `tx.open_files`.
-  В `contract.json` `Workspace.PickFileAsync` не требует capability, `halves: ["window","app"]`,
-  `yields: true`. На пути через прокси `28895` (`is_local_sidecar=false`, другой `ServerKey`)
-  диалог выбора файла открывался (`CabinetWClass`), то есть дефект специфичен для нативного
-  LocalSidecar-окна. Для `0.4.4`: довести диагностику `is_window`/`require_active_server`/
-  trusted user gesture или добавить запасной путь ввода пути/содержимого файла.
+- **Устранено:** заголовок страницы изменён на «Провайдеры winOpenCodeMod» /
+  «winOpenCodeMod Providers» (`gui-experimental/locales/{ru,en}.json`, `plugin.toml`),
+  команда и пункт поиска настроек получили отдельные `commandTitle`/`entryTitle`.
+  В меню настроек больше нет двух одинаковых пунктов «Провайдеры».
+- **«Импорт из файла»:** нативный `Workspace.PickFileAsync`
+  (`fs_net_adapter.rs:311` → `services/mod.rs:713` → `workspace.rs:640` → `cx.rs:234` →
+  `requests.rs:67` → `dispatch.rs:449 tx.open_files`) в Desktop 2.6.7 может вернуть `null`
+  при подавленном системном диалоге выбора. Добавлен запасной путь: `Dialog.PromptAsync`
+  с вводом полного пути к JSON-файлу; `importProviders` принимает `paths` или `path`
+  (`src/index.ts`, `src/rpc.ts`). Нативно импорт `providers-import-fix.json` подтверждён
+  (`impfix1`, `/api/provider` с `activation:"enabled"`), после чего тестовый провайдер удалён.
+
+## 8. Граница возможностей contract `1.23` для встроенной вкладки «Провайдеры»
+
+Требование: список/изменение/удаление провайдеров **внутри** хост-страницы «Провайдеры» и
+отображение добавленных через мод провайдеров во встроенной вкладке приложения.
+
+- **Отображение: работает.** Провайдеры, сохранённые плагином через provider transform,
+  появляются в `/api/provider` и во встроенной странице «Провайдеры» → «Подключённые провайдеры»
+  (подтверждено на `Demo One`). `source()` (`providers/view.rs:190`) отдаёт бейдж «Другое»,
+  так как у плагиновских провайдеров нет связанного `Integration`.
+- **Управление внутри хост-страницы: недостижимо средствами contract `1.23`.**
+  - `providers_page_frame` (`features/settings/src/pages/providers/view.rs:249`) строит список из
+    `collect_provider_lists` (`view.rs:201`) и **не вызывает** `plugin_sections_for_page`.
+  - `HostSettingsPage` (`crates/opencode-plugin-spec/contract.json:162-165`) допускает только
+    `general` и `servers`; `page_specs` (`apps/desktop/src/plugin_host/ui/surfaces.rs:490`)
+    фильтрует контрибуции по `spec.page`, поэтому «providers» в `AddSettingsPage` не существует.
+  - Сервисов `Integration`/`Credential`/`Providers` в `contract.json` нет; `Secrets` изолирован
+    в пространстве `opencode.plugin.<id>` и не даёт доступа к хост-списку провайдеров.
+  - Альтернативы без правки Desktop отсутствуют: страница плагина не может ни встроить секцию
+    в `Page::Providers`, ни заменить её обработчики, ни вызвать хост-действия редактирования/удаления.
+- **Итог:** список, изменение и удаление выполняются на странице **Провайдеры winOpenCodeMod**
+  (нативно подтверждены); добавленные провайдеры видны во встроенной вкладке «Провайдеры».
+  Изменение хост-страницы требует правок Desktop 2.6.7 вне этого репозитория.
